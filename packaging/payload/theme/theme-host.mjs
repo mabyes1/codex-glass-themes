@@ -127,7 +127,7 @@ function onNative(payload,retry=false){
      nativeRetryTimer=setTimeout(()=>{nativeRetryTimer=null;if(!stopping&&revision===nativeRevision&&socket?.readyState===1)onNative(JSON.stringify(value),true);},delay);
     }
     await call('Emulation.setDefaultBackgroundColorOverride',{}).catch(()=>{});
-    const message=retrying?'主視窗尚未就緒，背景助手正在自動重試。':transient?'主視窗尚未就緒；回到視窗時會重新套用背景。':'背景透明調整失敗，已還原原生視窗；請查看背景助手的錯誤紀錄。';
+    const message=retrying?'The main window is not ready. The background helper is retrying automatically.':transient?'The main window is not ready. The background will be reapplied when you return to the window.':'Could not adjust background transparency. The native window has been restored. Check the background helper error log.';
     await call('Runtime.evaluate',{expression:`window.__kenGlassNativeResult?.(false,${JSON.stringify(message)})`}).catch(()=>{});
    }
   }finally{if(revision===nativeRevision)nativePending=false;}
