@@ -18,7 +18,7 @@ export function showThemeLoading() {
   document.getElementById('ken-theme-loading')?.remove();
   const veil = document.createElement('div');
   veil.id = 'ken-theme-loading';
-  veil.textContent = '正在套用布景…';
+  veil.textContent = 'Applying theme…';
   veil.setAttribute('role', 'status');
   // No blur, animation, or input interception while the renderer is busy.
   veil.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#16191c35;display:grid;place-items:center;color:#fff;font:14px "Segoe UI",sans-serif;text-shadow:0 1px 4px #000';
