@@ -4,6 +4,9 @@ Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
 . (Join-Path $PSScriptRoot 'New-CodexWatcherTriggers.ps1')
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $product='CodexGlassThemes';$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+if($InstallRoot -notmatch '^[A-Za-z]:[\\/].+' -or $InstallRoot.Substring(2).Contains(':')){
+    throw 'Choose an absolute folder path on a local drive, for example D:\Utilities\CodexGlass.'
+}
 $InstallRoot=[IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
 $marker=Join-Path $InstallRoot 'installation.json'
 $themesFolder=Join-Path $InstallRoot 'themes'
@@ -24,13 +27,22 @@ function Write-Json([string]$path,$value){[IO.File]::WriteAllText($path,($value|
 function Assert-OrdinaryPath([string]$path){
     $current=[IO.Path]::GetFullPath($path)
     while($current){
-        if(Test-Path -LiteralPath $current){if((Get-Item -LiteralPath $current -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw ('The installation path contains a redirected directory: '+$current)}}
+        $entry=Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw ('The installation path contains a redirected directory: '+$current)}
         $parent=[IO.Path]::GetDirectoryName($current);if($parent -eq $current){break};$current=$parent
     }
 }
 function Assert-InstallRoot {
-    $userRoot=[IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')+'\'
-    if(!$InstallRoot.StartsWith($userRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'Use a dedicated installation directory within the current user profile.'}
+    if($InstallRoot -notmatch '^[A-Za-z]:\\[^\\]'){throw 'Choose a dedicated folder inside the drive.'}
+    $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($InstallRoot))
+    if(!$drive.IsReady -or $drive.DriveType -ne [IO.DriveType]::Fixed -or $drive.DriveFormat -ne 'NTFS'){
+        throw 'Choose a folder on a fixed local NTFS drive.'
+    }
+    foreach($protectedRoot in @($env:WINDIR,$env:ProgramFiles,${env:ProgramFiles(x86)},$env:ProgramData)){
+        if($protectedRoot -and ($InstallRoot -eq $protectedRoot -or $InstallRoot.StartsWith($protectedRoot+'\',[StringComparison]::OrdinalIgnoreCase))){
+            throw 'Choose a dedicated folder outside Windows and shared program directories.'
+        }
+    }
     Assert-OrdinaryPath $InstallRoot
     if(Test-Path -LiteralPath $marker){
         $owner=Read-Json $marker

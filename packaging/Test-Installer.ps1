@@ -1,10 +1,10 @@
-﻿param([string]$Installer)
+param([string]$Installer)
 $ErrorActionPreference='Stop'
 $repository=Split-Path -Parent $PSScriptRoot
 if(!$Installer){$Installer=(Get-Content -LiteralPath (Join-Path $repository 'dist\build-result.json') -Raw -Encoding UTF8|ConvertFrom-Json).installer}
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,6)
 $reportRoot=Join-Path $repository ('experiments\installer-'+$suffix)
-$testRoot=Join-Path $env:USERPROFILE ('CGT-Test-'+$suffix)
+$testRoot=Join-Path $reportRoot 'Custom install folder'
 New-Item -ItemType Directory -Path $reportRoot|Out-Null
 $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $runKey='Registry::HKEY_USERS\'+$sid+'\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -45,7 +45,11 @@ try{
     $textFiles=@(Get-ChildItem -LiteralPath $extracted -File -Recurse|Where-Object Extension -in @('.ps1','.mjs','.js','.cs','.md','.json'))
     foreach($file in $textFiles){if([IO.File]::ReadAllText($file.FullName) -match '(?i)[a-z]:\\Users\\[^\\\s"<>]+\\|S-1-5-21-\d+-\d+-\d+-\d+'){throw ('Personal source path or SID leaked: '+$file.Name)}}
     $checks.noPersonalPathsOrRuntime=$true
+    Run-Installer 'rejectDriveRoot' ('--stage-only --install-root '+[IO.Path]::GetPathRoot($reportRoot)) 1|Out-Null
+    Run-Installer 'rejectRelativeRoot' '--stage-only --install-root relative-folder' 1|Out-Null
+    Run-Installer 'rejectNetworkRoot' '--stage-only --install-root \\server\share\themes' 1|Out-Null
     Run-Installer 'stage' ('--stage-only --install-root "'+$testRoot+'"')|Out-Null
+    if(!(Test-Path -LiteralPath (Join-Path $testRoot 'themes') -PathType Container)){throw 'The custom install location is missing its themes folder'}
     $node=Join-Path $testRoot 'runtime\node.exe'
     $capabilities=& $node -p 'JSON.stringify({node:process.version,websocket:typeof WebSocket,fetch:typeof fetch})'
     if($LASTEXITCODE -ne 0 -or ($capabilities|ConvertFrom-Json).websocket -ne 'function'){throw 'Bundled runtime capabilities are incomplete'}
@@ -106,8 +110,12 @@ try {const stats=await watch.stats();if(!stats)throw Error('No native helper res
         if(!$definition){throw ('Missing uninstall function '+$name)};Invoke-Expression $definition.Extent.Text
     }
     $InstallRoot=$testRoot;$product='CodexGlassThemes';$Action='Check'
+    $themesFolder=Join-Path $testRoot 'themes'
+    $wallpaper=Join-Path $themesFolder 'fixture.txt'
+    Set-Content -LiteralPath $wallpaper -Value 'personal wallpaper fixture'
     Assert-InstallRoot;Assert-RemovalTree $testRoot;Remove-OwnedTree $testRoot
-    if(Test-Path -LiteralPath $testRoot){throw 'Owned test installation was not removed'}
+    if((Test-Path -LiteralPath $marker) -or !(Test-Path -LiteralPath $wallpaper)){throw 'Uninstall did not remove the payload and preserve the themes folder'}
+    Assert-InstallRoot
     if(!(Test-Path -LiteralPath (Join-Path $newPackage 'app\ChatGPT.exe'))){throw 'Uninstall followed a junction into its target'}
     $checks.uninstallUnlinksWithoutFollowing=$true
     $afterRun=(Get-ItemProperty -LiteralPath $runKey -Name $runName -ErrorAction SilentlyContinue).$runName

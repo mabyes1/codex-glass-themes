@@ -73,7 +73,7 @@ You need the official **Windows x64 Codex package, `OpenAI.Codex`**, installed f
 Windows 11 build 22621+ uses native background effects. On older supported builds, the compatibility mode softens the theme inside the window; it does not blur the desktop. ARM64 is not supported by this installer.
 
 1. [Build the English installer from this fork](packaging/README.md). The upstream prebuilt v2.1.0 installer is not localised.
-2. Run the installer under your normal Windows account. Click **Install and enable**. The default folder is `%USERPROFILE%\CodexGlass`.
+2. Run the installer under your normal Windows account. Use **Browse…** or enter a dedicated folder on a fixed local NTFS drive, such as `D:\Utilities\CodexGlass`. The default is `%USERPROFILE%\CodexGlass`. Click **Install and enable**.
 3. If Codex was already running during installation, finish your work and **fully quit it once**, then reopen it from its usual Start menu or taskbar icon.
 4. Click **Theme** near the top of the window. Choose a mode and make it yours.
 

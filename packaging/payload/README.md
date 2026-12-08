@@ -15,7 +15,7 @@ The source also includes a once-per-minute recovery trigger and limited retries 
 
 Supported systems: Windows 10 22H2 and Windows 11 x64, build 19045 or later. Builds below 22621 use simulated glass inside the window; background blur does not blur the desktop. Builds 22621 and later retain native glass. The supported official package is `OpenAI.Codex`; other products with an executable named `ChatGPT.exe` require separate compatibility work. Unsupported environments are reported before installation.
 
-The default installation location is `%USERPROFILE%\CodexGlass`. This folder contains the background helper and startup callback; keep it while using the application. If another version of the automatic theme helper is installed, uninstall it using its original removal feature first.
+The default installation location is `%USERPROFILE%\CodexGlass`. To use another drive, select **Browse…** or enter a dedicated folder on a fixed local NTFS drive, such as `D:\Utilities\CodexGlass`. This folder contains the background helper and startup callback. If another version of the automatic theme helper is installed, uninstall it using its original removal feature first.
 
 Put PNG, JPEG, WebP, or AVIF wallpapers in the `themes` subfolder. In Codex, open **Theme → Image → Local themes gallery**, then preview an image and select **Use this background**. Select **Refresh themes** after changing the folder contents. Animated WebP is supported. The manual **Choose background image…** button is also available.
 
