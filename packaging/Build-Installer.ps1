@@ -14,7 +14,7 @@ foreach($file in @(Get-ChildItem -LiteralPath $payload -File -Recurse)){
     $destination=Join-Path $stage $relative
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination)|Out-Null
     if($file.Extension -eq '.ps1'){
-        # Windows PowerShell 5.1 requires a BOM for UTF-8 Chinese text.
+        # Windows PowerShell 5.1 requires a BOM for UTF-8 non-ASCII text.
         [IO.File]::WriteAllText($destination,[IO.File]::ReadAllText($file.FullName),[Text.UTF8Encoding]::new($true))
     }else{Copy-Item -LiteralPath $file.FullName -Destination $destination}
 }
@@ -55,5 +55,5 @@ $output=Join-Path $dist ('ChatGPT-Glass-Themes-Setup-'+$Version+'-win-x64.exe')
 if($LASTEXITCODE -ne 0){throw 'Installer compilation failed'}
 $result=[ordered]@{installer=$output;bytes=(Get-Item -LiteralPath $output).Length;version=$Version;stage=$stage;payloadFiles=$files.Count;nodeVersion='24.21.0';builtAt=(Get-Date).ToString('o')}
 $result|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $dist 'build-result.json') -Encoding UTF8
-Copy-Item -LiteralPath (Join-Path $stage 'README.md') -Destination (Join-Path $dist '使用說明.md') -Force
+Copy-Item -LiteralPath (Join-Path $stage 'README.md') -Destination (Join-Path $dist 'Instructions.md') -Force
 $result|ConvertTo-Json
