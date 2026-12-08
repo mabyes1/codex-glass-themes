@@ -51,7 +51,7 @@
     const metrics = document.createElement('dl');
     metrics.className = 'metrics';
     for (const [name, value, unit] of [
-      ['5-hour remaining', account.quota?.fiveHour, '%'],
+      ['5-hour quota left', account.quota?.fiveHour, '%'],
       ['Weekly remaining', account.quota?.weekly, '%'],
       ['Reset credits', account.quota?.resetCredits, '']
     ]) {
@@ -76,7 +76,7 @@
       : 'Usage not yet retrieved';
     const updateButton = document.createElement('button');
     updateButton.textContent = 'Refresh usage';
-    updateButton.setAttribute('aria-label', 'Updated ' + account.email + ' usage');
+    updateButton.setAttribute('aria-label', 'Refresh usage for ' + account.email);
     updateButton.disabled = Boolean(busy || selection) || !model.supported;
     updateButton.onclick = event => start('quota', event, account.id);
     footer.append(time, updateButton);
