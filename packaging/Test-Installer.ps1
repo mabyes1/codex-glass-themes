@@ -70,7 +70,7 @@ try {const stats=await watch.stats();if(!stats)throw Error('No native helper res
     $checks.dynamicPackagePathApi=$true
     if($beforeRun -or $beforeTask){
         $conflict=Run-Installer 'preserveOtherInstallation' ('--check-only --install-root "'+$testRoot+'"') 1
-        if($conflict -notmatch '另一套自動主題助手|其他啟動除錯設定|登入排程|其他位置的主題安裝'){throw 'Conflict rejection was for an unexpected reason'}
+        if($conflict -notmatch 'another automatic theme helper|other startup debugging settings|logon schedule|theme installation at another location'){throw 'Conflict rejection was for an unexpected reason'}
     }else{
         Run-Installer 'environmentCheck' ('--check-only --install-root "'+$testRoot+'"')|Out-Null
     }
