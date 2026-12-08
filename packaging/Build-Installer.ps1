@@ -8,6 +8,17 @@ if(!(Test-Path -LiteralPath (Join-Path $vendor 'node.exe'))){throw 'Run packagin
 $buildRoot=Join-Path $PSScriptRoot ('build\'+[guid]::NewGuid().ToString('N'))
 $stage=Join-Path $buildRoot 'payload'
 $dist=Join-Path $repository 'dist'
+# Parse every bundled PowerShell script before packaging; a syntax error in a
+# dot-sourced helper otherwise appears only as an installation timeout.
+foreach($scriptFile in @(Get-ChildItem -LiteralPath $payload -File -Recurse -Filter '*.ps1')){
+    $tokens=$null
+    $parseErrors=$null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($scriptFile.FullName,[ref]$tokens,[ref]$parseErrors)
+    if($parseErrors.Count){
+        $details=($parseErrors|ForEach-Object {'Line '+$_.Extent.StartLineNumber+': '+$_.Message}) -join '; '
+        throw ('PowerShell syntax error in '+$scriptFile.FullName+': '+$details)
+    }
+}
 New-Item -ItemType Directory -Force -Path $stage,$dist|Out-Null
 foreach($file in @(Get-ChildItem -LiteralPath $payload -File -Recurse)){
     $relative=$file.FullName.Substring($payload.Length+1)
