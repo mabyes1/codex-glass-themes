@@ -2,7 +2,9 @@
 
 **Soft glass. Your colors. A whole ocean of ideas.**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [Download v2.1.0 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe) · [Build from source](packaging/README.md)
+> English localisation fork: the installer, theme and account interfaces use English. Screenshots and historical upstream documentation may still show Chinese. The localised installer must be rebuilt and tested; upstream binaries do not contain these changes.
+
+[English](README.md) · [繁體中文](README.zh-TW.md) · [Upstream v2.1.0 EXE (original language)](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe) · [Build from source](packaging/README.md)
 
 Make the Windows Codex app feel like your workspace. Choose clear glass, a favorite image, a quiet aquarium, or the Milky Way. Keep text readable, save your preferences, and launch Codex from its usual icon.
 
@@ -13,7 +15,7 @@ Make the Windows Codex app feel like your workspace. Choose clear glass, a favor
 
 ## v2.1.0 · Accounts and quota cards
 
-Open **帳號** next to **佈景** in Codex. Save the current login and add another account through the official ChatGPT sign-in. Choose a saved account to restart Codex from its original Windows entry. Account cards show remaining 5-hour and weekly quotas, available reset credits, and the last refresh time. Each card can refresh separately. Saved credentials are encrypted by Windows for the current user. Account switching supports file-based ChatGPT sign-ins on Windows.
+Open **Accounts** next to **Theme** in Codex. Save the current login and add another account through the official ChatGPT sign-in. Choose a saved account to restart Codex from its original Windows entry. Account cards show remaining 5-hour and weekly quotas, available reset credits, and the last refresh time. Each card can refresh separately. Saved credentials are encrypted by Windows for the current user. Account switching supports file-based ChatGPT sign-ins on Windows.
 
 The login watcher starts in the background without opening a command window.
 
@@ -70,10 +72,10 @@ You need the official **Windows x64 Codex package, `OpenAI.Codex`**, installed f
 
 Windows 11 build 22621+ uses native background effects. On older supported builds, the compatibility mode softens the theme inside the window; it does not blur the desktop. ARM64 is not supported by this installer.
 
-1. [Download the v2.1.0 installer](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe), or [build from source](packaging/README.md).
-2. Run the installer under your normal Windows account. Click **「安裝並啟用」** — Install and enable. The default folder is `%USERPROFILE%\CodexGlass`.
+1. [Build the English installer from this fork](packaging/README.md). The upstream prebuilt v2.1.0 installer is not localised.
+2. Run the installer under your normal Windows account. Click **Install and enable**. The default folder is `%USERPROFILE%\CodexGlass`.
 3. If Codex was already running during installation, finish your work and **fully quit it once**, then reopen it from its usual Start menu or taskbar icon.
-4. Click **「佈景」** — Theme — near the top of the window. Choose a mode and make it yours.
+4. Click **Theme** near the top of the window. Choose a mode and make it yours.
 
 The installer includes Node.js; end users do not need developer tools. It runs without administrator elevation and is currently unsigned, so Windows may show an unknown-publisher warning. Keep the installation folder in place while using the theme.
 
@@ -106,11 +108,11 @@ The latest source retries a temporarily missing native window and can retry agai
 
 If the running process really lacks its CDP startup argument, wait until the helper is armed, finish your work, fully quit, and reopen. Reinstalling or restarting repeatedly will not explain a failed native request. [Startup investigation and verification](docs/startup-recovery.md).
 
-When [reporting a bug](https://github.com/mabyes1/codex-glass-themes/issues), include the Windows build, Codex version, source/release version, and the relevant error. Review logs before sharing them; they can contain local paths and process details.
+When [reporting a bug in this fork](https://github.com/Acrotwit/codex-glass-themes/issues), include the Windows build, Codex version, source/release version, and the relevant error. Review logs before sharing them; they can contain local paths and process details.
 
 ## What is verified
 
-v2.0.0 passes **37 Node tests**, **42 Chromium checks** under both appearance policies, and **13 isolated installer checks**. The real Codex renderer was checked for automatic token feeding, manual tasting, food competition, disappointed losers, and Luna vomiting. See the [v2.0.0 release notes](docs/releases/v2.0.0.md) and earlier [startup verification](docs/startup-recovery.md#verification).
+The upstream v2.0.0 release passed **37 Node tests**, **42 Chromium checks** under both appearance policies, and **13 isolated installer checks**. The real Codex renderer was checked for automatic token feeding, manual tasting, food competition, disappointed losers, and Luna vomiting. See the [v2.0.0 release notes](docs/releases/v2.0.0.md) and earlier [startup verification](docs/startup-recovery.md#verification).
 
 The installer checks cover extraction/deployment, native helper and package paths, conflict protection and removal. Full sign-out/sign-in, normal cold-launch and install/start/remove on another clean Windows 10/11 computer remain unverified. Chromium checks use a stubbed native bridge; they do not replace Windows DWM acceptance.
 
