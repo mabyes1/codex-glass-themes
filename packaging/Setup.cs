@@ -85,8 +85,8 @@ internal sealed class SetupForm:Form {
     bool busy,finished;
     internal SetupForm(string installRoot,string selectedAction) {
         root=installRoot;action=selectedAction;Text="ChatGPT Glass Themes";ClientSize=new Size(620,440);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(246,248,252);Font=new Font("Segoe UI",10);
-        var title=new Label{Text=action=="Uninstall"?"Uninstall automatic themes":"Your favourite theme, every time.",Location=new Point(28,25),Size=new Size(570,42),Font=new Font(Font.FontFamily,19,FontStyle.Bold),ForeColor=Color.FromArgb(34,43,68)};
-        var detail=new Label{Text="ChatGPT.exe · Windows Codex desktop\r\nLaunch using the usual shortcut. Colours, images and glass effects apply automatically.",Location=new Point(30,80),Size=new Size(560,54)};
+        var title=new Label{Text=action=="Uninstall"?"Uninstall automatic themes":"Make Codex your own.",Location=new Point(28,25),Size=new Size(570,50),Font=new Font(Font.FontFamily,19,FontStyle.Bold),ForeColor=Color.FromArgb(34,43,68)};
+        var detail=new Label{Text="ChatGPT.exe · Windows Codex desktop\r\nLaunch Codex normally to apply themes automatically.",Location=new Point(30,80),Size=new Size(560,60)};
         var path=new Label{Text="Install location: "+root,Location=new Point(30,145),Size=new Size(560,36),AutoEllipsis=true,ForeColor=Color.FromArgb(80,90,110)};
         status=new Label{Text="Windows 10 22H2 / Windows 11 x64 (build 19045 or later). Install official Codex first.",Location=new Point(30,190),Size=new Size(560,40)};
         progress=new ProgressBar{Location=new Point(30,239),Size=new Size(560,8),Visible=false};
