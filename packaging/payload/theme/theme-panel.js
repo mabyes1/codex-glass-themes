@@ -99,7 +99,7 @@ function installUsageShortcuts() {
       b.setAttribute('aria-label',b.title);
     }
     const reset = shadow.getElementById('reset'), count = data?.rate_limit_reset_credits?.available_count;
-    reset.querySelector('strong').textContent = Number.isFinite(count) ? `${count} available` : '—';
+    reset.querySelector('strong').textContent = Number.isFinite(count) ? `${count}` : '—';
     reset.title = `Reset credits: ${Number.isFinite(count) ? count+' available' : 'No data'}; click to open the native dialog. Confirmation required`;
     reset.setAttribute('aria-label',reset.title);
   }
