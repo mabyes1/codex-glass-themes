@@ -17,11 +17,13 @@ Supported systems: Windows 10 22H2 and Windows 11 x64, build 19045 or later. Bui
 
 The default installation location is `%USERPROFILE%\CodexGlass`. This folder contains the background helper and startup callback; keep it while using the application. If another version of the automatic theme helper is installed, uninstall it using its original removal feature first.
 
+Put PNG, JPEG, WebP, or AVIF wallpapers in the `themes` subfolder. In Codex, open **Theme → Image → Local themes gallery**, then preview an image and select **Use this background**. Select **Refresh themes** after changing the folder contents. Animated WebP is supported. The manual **Choose background image…** button is also available.
+
 ## Uninstallation
 
 Open Windows **Settings > Apps > Installed apps**, locate **ChatGPT Glass Themes (Codex)** and uninstall it.
 
-Uninstallation stops the background helper, removes this package's startup callback, removes automatic startup at sign-in, and deletes its program files. Personal theme preferences and background images remain in Codex's own browser data.
+Uninstallation stops the background helper, removes this package's startup callback, removes automatic startup at sign-in, and deletes its program files. The `themes` folder stays in place for reuse. Personal theme preferences and the selected background image remain in Codex's browser data.
 
 ## Updates and data
 

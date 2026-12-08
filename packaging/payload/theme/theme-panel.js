@@ -218,6 +218,14 @@ function installUsageShortcuts() {
       </details>
       <div id="image-control" hidden>
         <p id="image-name">Choose a favourite photo as your background.</p>
+        <details id="local-themes">
+          <summary>Local themes gallery</summary>
+          <button class="action" id="refresh-themes">Refresh themes</button>
+          <p id="theme-gallery-status" role="status"></p>
+          <div id="theme-gallery-list" aria-label="Local themes"></div>
+          <img id="theme-preview" alt="" hidden>
+          <button class="action" id="use-theme" disabled>Use this background</button>
+        </details>
         <button class="action" id="choose">Choose background image…</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
         <label for="shade" class="range-label">Image darkening<output id="shade-value"></output></label><input id="shade" type="range" min="0" max="65">
         <p class="note">Images are stored locally. PNG, JPG, WebP or AVIF, up to 12 MB.</p>
@@ -445,6 +453,99 @@ function installUsageShortcuts() {
     imageURL = url; prefs.imageName = file.name; prefs.mode = 'image'; apply(); $('status').textContent = 'Image saved locally.';
   }
   $('file').onchange = async () => { try { await importFile($('file').files[0]); } catch(e) { $('status').textContent = e.message; } finally { $('file').value = ''; } };
+  let galleryLoaded = false, galleryRequestId = 0, galleryRequest, galleryTimer, preview;
+  function galleryStatus(message) { $('theme-gallery-status').textContent = message; }
+  function clearPreview() {
+    if (preview) URL.revokeObjectURL(preview.url);
+    preview = null;
+    $('theme-preview').removeAttribute('src');
+    $('theme-preview').hidden = true;
+    $('use-theme').disabled = true;
+  }
+  function galleryBusy(busy) {
+    $('refresh-themes').disabled = busy;
+    for (const button of $('theme-gallery-list').querySelectorAll('button')) button.disabled = busy;
+    $('use-theme').disabled = busy || !preview;
+  }
+  function requestGallery(action, entry) {
+    if (galleryRequest || $('refresh-themes').disabled) return;
+    if (!window.__kenGlassGallery) {
+      galleryStatus('The local themes gallery is unavailable. You can still choose an image manually.');
+      return;
+    }
+    clearPreview();
+    if (action === 'list') $('theme-gallery-list').replaceChildren();
+    const requestId = ++galleryRequestId;
+    galleryRequest = {requestId, entry};
+    galleryBusy(true);
+    galleryStatus(entry ? 'Loading preview…' : 'Scanning the themes folder…');
+    galleryTimer = setTimeout(() => {
+      galleryRequest = null;
+      galleryBusy(false);
+      galleryStatus('The gallery request timed out. Try again.');
+    }, 30000);
+    window.__kenGlassGallery(JSON.stringify({requestId, action, id:entry?.id}));
+  }
+  async function receiveGallery(requestId, response) {
+    if (disposed || requestId !== galleryRequest?.requestId) {
+      if (response.url) URL.revokeObjectURL(response.url);
+      return;
+    }
+    clearTimeout(galleryTimer);
+    const {entry} = galleryRequest;
+    try {
+      if (response.error) throw Error(response.error);
+      if (!entry) {
+        galleryLoaded = true;
+        for (const image of response.images) {
+          const button = document.createElement('button');
+          button.className = 'action';
+          button.textContent = image.name;
+          button.onclick = () => requestGallery('read', image);
+          $('theme-gallery-list').append(button);
+        }
+        galleryStatus(response.missing ? 'Create a themes folder in your installation folder and add images.' :
+          response.limited ? 'Showing up to 200 images. Remove some files and refresh to see more.' :
+          response.images.length ? 'Select an image to preview it.' : 'Add PNG, JPEG, WebP or AVIF images to the themes folder, then refresh.');
+        return;
+      }
+      const img = new Image();
+      img.src = response.url;
+      await img.decode();
+      if (disposed) return;
+      if (img.naturalWidth * img.naturalHeight > 60000000) throw Error('The image dimensions are too large.');
+      preview = {url:response.url, name:entry.name, blob:response.blob};
+      $('theme-preview').src = preview.url;
+      $('theme-preview').alt = entry.name;
+      $('theme-preview').hidden = false;
+      galleryStatus(entry.name);
+    } catch (error) {
+      if (!disposed) galleryStatus(error.message || 'Could not preview this image.');
+    } finally {
+      if (response.url && preview?.url !== response.url) URL.revokeObjectURL(response.url);
+      galleryRequest = null;
+      if (!disposed) galleryBusy(false);
+    }
+  }
+  $('local-themes').ontoggle = () => {
+    if ($('local-themes').open && !galleryLoaded) requestGallery('list');
+  };
+  $('refresh-themes').onclick = () => requestGallery('list');
+  $('use-theme').onclick = async () => {
+    if (!preview) return;
+    galleryBusy(true);
+    try {
+      await importFile(new File([preview.blob], preview.name, {type:preview.blob.type}));
+      if (!disposed) {
+        clearPreview();
+        galleryStatus('Image saved locally.');
+      }
+    } catch (error) {
+      if (!disposed) galleryStatus(error.message || 'Could not save this image.');
+    } finally {
+      if (!disposed) galleryBusy(false);
+    }
+  };
   let checkScheduled = false, themeRepairs = 0, backdropRepairs = 0;
   function scheduleBackdropCheck() {
     if (checkScheduled) return;
@@ -507,11 +608,13 @@ function installUsageShortcuts() {
         (counts.unknown?` / Unknown model ${counts.unknown.toLocaleString()}`:'')+(usage.errors?' · Some records are temporarily unavailable':'');
     },
     receiveAsset,
+    receiveGallery,
     importFile,
     open:() => open(true),
     dispose(restore = true) {
       window.__kenUsageShortcuts?.dispose();
       disposed = true; aquarium.dispose(); cosmos.dispose(); themeGuard.disconnect(); titleGuard.disconnect(); unsubscribeSystemTheme?.();
+      clearTimeout(galleryTimer); clearPreview();
       window.removeEventListener('message',backdropChanged);
       window.removeEventListener('focus',activated); document.removeEventListener('visibilitychange',visible);
       document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape,true);

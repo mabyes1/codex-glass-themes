@@ -45,7 +45,7 @@ The recording uses an isolated test scene and manual food, without conversations
 | --- | --- |
 | **Clear** | A neutral glass workspace with adjustable background strength. |
 | **Colors** | Six palettes, from warm cream and matcha to deep blue and lilac, plus three editable colors. |
-| **Image** | Your own PNG, JPEG, WebP, or AVIF wallpaper, stored locally; up to 12 MB per image. |
+| **Image** | Pick a wallpaper from the local themes gallery or import a PNG, JPEG, WebP, or AVIF file manually. |
 | **Aquarium** | Four deep-sea scenes, sixteen fish species, 14–90 swimming slots, bubbles, and a pause switch. |
 | **Cosmos** | A generated Milky Way with twinkling stars, drifting dust, and occasional comets. |
 
@@ -88,6 +88,14 @@ For the v2.0.0 → v2.0.1 helper fix, use the repair ZIP above. Already using an
 - **Restore original appearance:** removes the current theme immediately while leaving the helper installed.
 
 Preferences stay in the existing Codex browser profile. Wallpaper data stays in local IndexedDB. This project does not provide a hosted wallpaper service or upload your chosen image.
+
+### Local themes gallery
+
+1. Drop PNG, JPG/JPEG, WebP, or AVIF images into `%USERPROFILE%\CodexGlass\themes`. For a custom install, use the `themes` folder inside that installation.
+2. Open **Theme → Image → Local themes gallery**. Select a filename to preview it, then select **Use this background**.
+3. After adding, replacing, or removing files, select **Refresh themes**. **Choose background image…** still imports a single file from anywhere.
+
+The gallery scans the top level of the folder and lists up to 200 images. Images can be up to 12 MB and 60 million pixels. Animated WebP files keep their animation. The selected wallpaper is saved in Codex's profile, so it still works if you move the original file. The updated uninstaller leaves the `themes` folder in place.
 
 ## Updates and removal
 
