@@ -150,7 +150,7 @@ export function createAccountSwitcher({
     const setting = config.split(/^[ \t]*\[/m, 1)[0].match(/^[ \t]*cli_auth_credentials_store[ \t]*=[ \t]*([^\r\n#]+)/m);
     const ageStore = await access(join(home, 'secrets', 'codex_auth.age')).then(() => true, () => false);
     if (ageStore || (setting && !/^["']file["']$/.test(setting[1].trim()))) {
-      throw new AccountError('目前只支援 Windows 上的檔案型 ChatGPT 登入。');
+      throw new AccountError('Only file-based ChatGPT sign-in on Windows is currently supported.');
     }
   }
 
@@ -194,9 +194,9 @@ export function createAccountSwitcher({
     const accounts = await getAccounts();
     const selected = accounts.find(account => account.id === id);
     if (id === 'current' || sameAccount(selected, active)) {
-      if (!active) throw new AccountError('目前沒有登入的 ChatGPT 帳號。');
+      if (!active) throw new AccountError('No ChatGPT account is currently signed in.');
       const quota = quotaSnapshot(await getCurrentLimits(true).catch(() => null));
-      if (!quota) throw new AccountError('目前帳號的額度暫時讀不到。');
+      if (!quota) throw new AccountError('Usage for the current account is temporarily unavailable.');
       activeQuota = { account: active, quota };
       const latest = await read(liveAuth);
       if (accounts.some(account => sameAccount(account, active)) && sameAccount(identity(latest), active)) {
@@ -204,11 +204,11 @@ export function createAccountSwitcher({
       }
       return;
     }
-    if (!selected) throw new AccountError('找不到這個已儲存的帳號。');
+    if (!selected) throw new AccountError('This saved account could not be found.');
     const { cli } = await inspect();
-    if (!cli) throw new AccountError('找不到 Codex 官方程式，暫時無法讀取額度。');
+    if (!cli) throw new AccountError('The official Codex application could not be found. Usage is temporarily unavailable.');
     const bytes = Buffer.from(await run('unprotect', selected.encrypted), 'base64');
-    if (!sameAccount(identity(bytes), selected)) throw new AccountError('這個帳號需要重新登入。');
+    if (!sameAccount(identity(bytes), selected)) throw new AccountError('Sign in to this account again.');
 
     const stage = await mkdtemp(join(root, 'limits-'));
     const stageAuth = join(stage, 'auth.json');
@@ -235,7 +235,7 @@ export function createAccountSwitcher({
         await rm(stage, { recursive: true, force: true });
       }
     }
-    if (!quota) throw new AccountError('這個帳號的額度暫時讀不到，已保留上次數字。');
+    if (!quota) throw new AccountError('Usage for this account is temporarily unavailable. The last recorded values have been retained.');
   }
 
   async function signIn() {
@@ -244,7 +244,7 @@ export function createAccountSwitcher({
     try {
       const { cli } = await inspect();
       if (operation.canceled) return;
-      if (!cli) throw new AccountError('找不到 Codex 官方登入程式。');
+      if (!cli) throw new AccountError('The official Codex sign-in application could not be found.');
       stage = await mkdtemp(join(root, 'login-'));
       await writeFile(join(stage, 'config.toml'), 'cli_auth_credentials_store = "file"\n');
       if (operation.canceled) return;
@@ -257,7 +257,7 @@ export function createAccountSwitcher({
       operation.id = result.loginId;
       const url = new URL(result.authUrl);
       if (result.type !== 'chatgpt' || !operation.id || url.origin !== 'https://auth.openai.com') {
-        throw new AccountError('Codex 沒有提供預期的官方登入頁。');
+        throw new AccountError('Codex did not provide the expected official sign-in page.');
       }
       if (operation.canceled) return;
       await run('browser', url.href);
@@ -267,11 +267,11 @@ export function createAccountSwitcher({
       ]);
       if (operation.canceled) return;
       if (completed?.loginId !== operation.id || completed?.success !== true) {
-        throw new AccountError('登入沒有完成，請再試一次。');
+        throw new AccountError('Sign-in did not finish. Try again.');
       }
       const bytes = await read(join(stage, 'auth.json'));
       const account = identity(bytes);
-      if (!account) throw new AccountError('登入已完成，但沒有找到可儲存的 ChatGPT 帳號。');
+      if (!account) throw new AccountError('Sign-in completed, but no ChatGPT account was found to save.');
       await save(bytes, account);
     } catch (error) {
       if (!operation.canceled) throw error;
@@ -308,45 +308,45 @@ export function createAccountSwitcher({
 
   async function switchTo(id) {
     const account = (await getAccounts()).find(value => value.id === id);
-    if (!account) throw new AccountError('找不到這個已儲存的帳號。');
+    if (!account) throw new AccountError('This saved account could not be found.');
     const target = await getTarget();
     const { mains } = await inspect();
     if (!target || mains.length !== 1 || mains[0] !== target) {
-      throw new AccountError('請在預設的 Codex 視窗切換帳號。');
+      throw new AccountError('Switch accounts from the default Codex window.');
     }
     let original = await read(liveAuth);
     const current = identity(original);
-    if (!current) throw new AccountError('請先登入目前的 Codex 帳號。');
+    if (!current) throw new AccountError('Sign in to the current Codex account first.');
     if (sameAccount(current, account)) return;
     const incoming = Buffer.from(await run('unprotect', account.encrypted), 'base64');
-    if (!sameAccount(identity(incoming), account)) throw new AccountError('登入資料無法使用，請重新加入這個帳號。');
+    if (!sameAccount(identity(incoming), account)) throw new AccountError('Sign-in data is unusable. Add this account again.');
 
     await save(original, current, await readCurrentQuota(current));
-    await replace(status, JSON.stringify('等待 Codex 結束後切換帳號。'));
+    await replace(status, JSON.stringify('Waiting for Codex to close before switching accounts.'));
     let changed = false;
     try {
       await quit();
       if (!await waitFor(desktopStopped, 30000)) {
-        throw new AccountError('Codex 桌面版還沒退出，登入維持原帳號。');
+        throw new AccountError('Codex desktop has not exited. The original account remains signed in.');
       }
       await checkStorage();
       for (let attempt = 0; attempt < 3; attempt++) {
         original = await read(liveAuth);
         if (!sameAccount(identity(original), current)) {
-          throw new AccountError('登入狀態已由其他程式更新，這次保留目前的帳號。');
+          throw new AccountError('Sign-in state was updated by another application. The current account has been retained.');
         }
         await save(original, current);
-        if (!await desktopStopped()) throw new AccountError('Codex 桌面版已經重開，這次保留目前的帳號。');
+        if (!await desktopStopped()) throw new AccountError('Codex desktop has already reopened. The current account has been retained.');
         changed = await commitAuth(original, incoming);
         if (changed) break;
       }
-      if (!changed) throw new AccountError('登入資料仍在更新，已保留目前的帳號。請再切換一次。');
+      if (!changed) throw new AccountError('Sign-in data is still being updated. The current account has been retained. Try switching again.');
       await run('activate');
     } catch (error) {
       const idle = await desktopStopped().catch(() => false);
       const restored = changed && idle && await commitAuth(incoming, original).catch(() => false);
-      await replace(status, JSON.stringify(restored ? 'Codex 重開失敗，已還原原本的帳號。'
-        : error instanceof AccountError ? error.message : '切換中斷，請確認目前的登入帳號。'));
+      await replace(status, JSON.stringify(restored ? 'Codex failed to reopen. The original account has been restored.'
+        : error instanceof AccountError ? error.message : 'Account switching was interrupted. Check the currently signed-in account.'));
       if (idle) await run('activate').catch(() => {});
       throw error;
     }
@@ -359,15 +359,15 @@ export function createAccountSwitcher({
     const matches = sameAccount(identity(activeAuth), account);
     if (!opened && matches && await desktopStopped().catch(() => false)) {
       const restored = await commitAuth(activeAuth, original).catch(() => false);
-      const message = restored ? 'Codex 沒有重新開啟，已還原原本的帳號。'
-        : 'Codex 沒有重新開啟，請從原本的入口開啟並確認帳號。';
+      const message = restored ? 'Codex did not reopen. The original account has been restored.'
+        : 'Codex did not reopen. Launch it using the usual shortcut and check the account.';
       await replace(status, JSON.stringify(message));
       await run('activate').catch(() => {});
       throw new AccountError(message);
     }
     await replace(status, JSON.stringify(opened && matches
-      ? '已切換登入資料，Codex 已重新開啟。'
-      : '登入資料已更新，請確認 Codex 的登入狀態。'));
+      ? 'Sign-in data switched and Codex reopened.'
+      : 'Sign-in data updated. Check the Codex sign-in state.'));
   }
 
   async function handle(action, id) {
@@ -381,8 +381,8 @@ export function createAccountSwitcher({
       }
       return model();
     }
-    if (phase) throw new AccountError('已有帳號操作正在進行。');
-    if (!['save', 'add', 'switch', 'quota'].includes(action)) throw new AccountError('無法辨識這項帳號操作。');
+    if (phase) throw new AccountError('An account operation is already in progress.');
+    if (!['save', 'add', 'switch', 'quota'].includes(action)) throw new AccountError('Unrecognised account operation.');
     phase = action;
     if (action === 'add') login = { client: null, id: null, canceled: false };
     try {
@@ -391,7 +391,7 @@ export function createAccountSwitcher({
       if (action === 'save') {
         const bytes = await read(liveAuth);
         const active = identity(bytes);
-        if (!active) throw new AccountError('目前沒有可儲存的 ChatGPT 帳號。');
+        if (!active) throw new AccountError('No ChatGPT account is currently available to save.');
         await save(bytes, active, await readCurrentQuota(active));
       } else if (action === 'quota') {
         await refreshQuota(id);
@@ -410,7 +410,7 @@ export function createAccountSwitcher({
   return {
     async request(action, id) {
       try { return await handle(action, id); }
-      catch (error) { return { error: error instanceof AccountError ? error.message : '帳號操作未完成，請稍後再試。' }; }
+      catch (error) { return { error: error instanceof AccountError ? error.message : 'Account operation did not finish. Try again later.' }; }
     }
   };
 }
