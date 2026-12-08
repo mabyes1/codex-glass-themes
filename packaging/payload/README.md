@@ -1,42 +1,42 @@
-# ChatGPT Glass Themes
+# ChatGPT Glass Themes (Codex)
 
-為 Windows Codex 桌面版的 `ChatGPT.exe` 加上可選配色、圖片背景與玻璃效果。
+Add colour palettes, custom image backgrounds and glass effects to the Windows Codex desktop application (`ChatGPT.exe`).
 
-## 安裝
+## Installation
 
-1. 先安裝官方 Windows x64 Codex 桌面版。
-2. 執行此版本的 `ChatGPT-Glass-Themes-Setup-*-win-x64.exe`，按「安裝並啟用」。
-3. 如果 Codex 正在執行，完整退出一次，再使用原本的開始功能表或工作列圖示開啟。
-4. 點視窗上的「佈景」，選擇配色或自己的背景圖片。
+1. Install the official Windows x64 Codex desktop application first.
+2. Run `ChatGPT-Glass-Themes-Setup-*-win-x64.exe` and select **Install and enable**.
+3. If Codex is running, exit it completely, then reopen it using the usual Start menu or taskbar shortcut.
+4. Select **Theme** in the window to choose a colour palette or your own background image.
 
-背景助手使用目前帳戶的普通權限登入排程直接啟動。套件查詢採 Windows 原生 API，套件助手已預先編譯；使用時不必另外安裝 Node.js 或開發工具。
+The background helper starts automatically at sign-in using the current user's ordinary permissions. It uses native Windows APIs to locate the package, and its package helpers are precompiled. You do not need to install Node.js or development tools separately.
 
-本次原始碼另外包含每分鐘的助手恢復觸發，以及主視窗尚未出現時的有限重試。設定畫面已載入不代表原生玻璃已成功；`watcher-health.json` 提供近期心跳，`attach-status.json` 另行記錄原生背景失敗或等待。
+The source also includes a once-per-minute recovery trigger and limited retries when the main window has not appeared yet. A loaded settings panel does not necessarily mean native glass is working. `watcher-health.json` records recent heartbeats, while `attach-status.json` separately records failures or pending native backdrop changes.
 
-支援 Windows 10 22H2 / Windows 11 x64，系統組建 19045 以上。低於 22621 使用視窗內的模擬玻璃，背景柔化不會模糊桌面；22621 以上保留原生玻璃。目前辨識官方 `OpenAI.Codex` 套件；其他產品即使執行檔也叫 `ChatGPT.exe`，仍需另外適配。未支援的環境會在安裝前顯示原因。
+Supported systems: Windows 10 22H2 and Windows 11 x64, build 19045 or later. Builds below 22621 use simulated glass inside the window; background blur does not blur the desktop. Builds 22621 and later retain native glass. The supported official package is `OpenAI.Codex`; other products with an executable named `ChatGPT.exe` require separate compatibility work. Unsupported environments are reported before installation.
 
-安裝位置預設為 `%USERPROFILE%\CodexGlass`。這個資料夾包含背景助手與啟動回呼，使用期間請保留。若已安裝其他版本的自動主題助手，先用原安裝的移除功能解除，再安裝此版本。
+The default installation location is `%USERPROFILE%\CodexGlass`. This folder contains the background helper and startup callback; keep it while using the application. If another version of the automatic theme helper is installed, uninstall it using its original removal feature first.
 
-## 解除安裝
+## Uninstallation
 
-到 Windows「設定 → 應用程式 → 已安裝的應用程式」，找到「ChatGPT Glass Themes（Codex）」並解除安裝。
+Open Windows **Settings > Apps > Installed apps**, locate **ChatGPT Glass Themes (Codex)** and uninstall it.
 
-解除安裝會停止背景助手、解除本套件的啟動回呼並移除登入自啟與程式檔案。個人的主題偏好及背景圖片保留在 Codex 自己的瀏覽器資料中。
+Uninstallation stops the background helper, removes this package's startup callback, removes automatic startup at sign-in, and deletes its program files. Personal theme preferences and background images remain in Codex's own browser data.
 
-## 更新與資料
+## Updates and data
 
-助手會動態查詢官方套件位置，偵測版本變更後重新掛載，安裝程式不依賴特定官方版本號或磁碟位置。未來若官方改變啟動機制或介面結構，主題仍可能需要更新。
+The helper dynamically locates the official package and reattaches after version changes. Installation does not depend on a particular official version number or disk location. Future changes to the official startup mechanism or interface may require a theme update.
 
-每個使用者都使用自己的原 Codex 資料目錄。安裝包不包含製作者的聊天、帳號、圖片、自訂偏好、登錄備份或執行紀錄。
+Each user retains their own original Codex data directory. The installer contains no developer chats, accounts, images, personal preferences, registry backups or runtime logs.
 
-本工具以本機 CDP 套用主題，未修改官方執行檔。它是獨立社群工具，並非 OpenAI 官方功能。安裝程式尚未做程式碼簽署，Windows 可能顯示未知的發行者。
+This tool applies themes using local CDP and does not modify the official executable. It is an independent community tool, not an official OpenAI feature. The installer is not code-signed; Windows may report an unknown publisher.
 
-## 執行環境與授權
+## Runtime and licensing
 
-內附未修改的 [Node.js 24.21.0 官方 Windows x64 執行環境](https://nodejs.org/dist/v24.21.0/)，授權與第三方聲明見 `runtime/NODE-LICENSE.txt`。
+The package bundles the unmodified official [Node.js 24.21.0 Windows x64 runtime](https://nodejs.org/dist/v24.21.0/). See `runtime/NODE-LICENSE.txt` for its licence and third-party notices.
 
-## 安裝診斷
+## Installation diagnostics
 
-安裝目錄的 `.runtime-auto/auto.log` 是背景助手紀錄；`startup-trace.jsonl` 記錄啟動各階段耗時，`package-hook-status.json` 表示回呼狀態，`attach-status.json` 區分參數、CDP、主畫面及主題狀態，`live-acceptance.json` 記錄自動掛載主題且使用原資料目錄的實際實例。已帶 CDP 參數的實例會繼續等待主畫面，不因超過 20 秒而要求重開。
+In the installation directory, `.runtime-auto/auto.log` contains background helper logs; `startup-trace.jsonl` records the timing of startup phases; `package-hook-status.json` reports callback state; `attach-status.json` distinguishes arguments, CDP, main-window and theme states; and `live-acceptance.json` records actual instances that automatically attach the theme while using the original data directory. Instances already carrying CDP arguments continue waiting for the main window rather than requesting a restart after 20 seconds.
 
-技術人員可使用安裝程式的 `--check-only` 只檢查環境；`--extract-only <空目錄>` 解開內附檔案；`--stage-only --install-root <個人資料夾內的空目錄>` 測試檔案部署。後兩者不啟用啟動回呼或登入自啟。`--silent` 會實際安裝；請只在已授權的部署流程使用。
+For technical users, the installer supports `--check-only` to check the environment, `--extract-only <empty directory>` to extract the bundled files, and `--stage-only --install-root <empty directory within the user profile>` to test file deployment. The latter two do not enable startup callbacks or automatic startup at sign-in. `--silent` performs an actual installation; use it only in an authorised deployment process.
