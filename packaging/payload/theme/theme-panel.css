@@ -27,10 +27,11 @@ button:disabled {cursor:default;opacity:.5}
 .eyebrow {font-size:10px;letter-spacing:1.8px;font-weight:600;color:var(--panel-quiet)}
 h1 {font-size:20px;letter-spacing:.3px;line-height:1.4;margin:5px 0 3px;font-weight:600}
 .subtitle {color:var(--panel-quiet);font-size:12px;margin:0}
-#close {display:grid;place-items:center;border:1px solid var(--panel-line);background:transparent;border-radius:9px;width:28px;height:28px;font-size:19px;line-height:1}
+#close {flex:none;display:grid;place-items:center;border:1px solid var(--panel-line);background:transparent;border-radius:9px;width:28px;height:28px;font-size:19px;line-height:1}
 .panel-body {overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 18px;scrollbar-width:thin;scrollbar-color:var(--panel-line) transparent}
 .choices,.reading-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--kg-soft,#ffffff06);border:1px solid var(--panel-line);border-radius:12px}
 .choices {grid-template-columns:repeat(5,minmax(0,1fr))}
+.choices .choice {flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;text-align:center}
 .choice,.reading-options button {display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:8px;padding:7px 5px;background:transparent;font-size:12px}
 .choice[aria-pressed=true],.reading-options button[aria-pressed=true] {background:var(--kg-selected,#ffffff20);border-color:var(--panel-line);box-shadow:0 2px 6px #0001}
 .choice:hover,.reading-options button:hover {background:var(--kg-hover,#ffffff14)}
@@ -62,7 +63,7 @@ h1 {font-size:20px;letter-spacing:.3px;line-height:1.4;margin:5px 0 3px;font-wei
 .mini-content:after {content:'';position:absolute;inset:36px 8px 10px;border:1px solid var(--preview-stroke);border-radius:5px;background:var(--preview-composer)}
 .preset-copy {display:block;padding:8px 9px 9px}
 .preset-copy strong {display:block;font-size:12px;font-weight:600;line-height:1.5}
-.preset-copy small {display:block;color:var(--panel-quiet);font-size:10px;margin-top:1px;white-space:nowrap}
+.preset-copy small {display:block;color:var(--panel-quiet);font-size:10px;margin-top:1px;white-space:normal;overflow-wrap:anywhere}
 .preset-check {position:absolute;right:7px;top:7px;display:none;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--kg-focus,#abd1fc);color:var(--kg-inverse,#182029);font-size:11px;box-shadow:0 1px 5px #0003}
 .preset[aria-pressed=true] .preset-check {display:grid}
 .control {margin-top:16px;padding-top:16px;border-top:1px solid var(--panel-line)}
