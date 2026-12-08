@@ -73,7 +73,7 @@ try{
       check(window.__kenUsageShortcuts.getDiagnostics().connected,'quota query cache connects');
       check(quota.getElementById('primary').querySelector('strong').textContent==='75%','quota primary shows remaining percentage');
       check(quota.getElementById('weekly').querySelector('strong').textContent==='60%','quota weekly shows remaining percentage');
-      check(quota.getElementById('primary').title.includes('恢復時間'),'quota reset time tooltip');
+      check(quota.getElementById('primary').title.includes('Reset time:'),'quota reset time tooltip');
       fixtureQuota.rate_limit.primary_window.used_percent=80;fixtureListeners.forEach(fn=>fn({query:{queryKey:['rate-limit-status']}}));
       check(quota.getElementById('primary').querySelector('strong').textContent==='20%','quota observes cache updates');
       quota.getElementById('reset').click();await new Promise(resolve=>setTimeout(resolve,120));
