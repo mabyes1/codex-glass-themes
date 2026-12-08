@@ -514,7 +514,7 @@ function installUsageShortcuts() {
       await img.decode();
       if (disposed) return;
       if (img.naturalWidth * img.naturalHeight > 60000000) throw Error('The image dimensions are too large.');
-      preview = {url:response.url, name:entry.name, type:response.type};
+      preview = {url:response.url, name:entry.name, blob:response.blob};
       $('theme-preview').src = preview.url;
       $('theme-preview').alt = entry.name;
       $('theme-preview').hidden = false;
@@ -535,8 +535,7 @@ function installUsageShortcuts() {
     if (!preview) return;
     galleryBusy(true);
     try {
-      const blob = await (await fetch(preview.url)).blob();
-      await importFile(new File([blob], preview.name, {type:preview.type}));
+      await importFile(new File([preview.blob], preview.name, {type:preview.blob.type}));
       if (!disposed) {
         clearPreview();
         galleryStatus('Image saved locally.');

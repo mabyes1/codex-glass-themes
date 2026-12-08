@@ -1,7 +1,7 @@
 import {constants} from 'node:fs';
 import {lstat, open, opendir, realpath} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {extname, join} from 'node:path';
+import {extname, join, relative} from 'node:path';
 
 const types = new Map([
   ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'],
@@ -49,7 +49,7 @@ export function createLocalGallery(installRoot) {
     const root = await realpath(installRoot);
     const path = join(root, 'themes');
     const stat = await lstat(path);
-    if (!stat.isDirectory() || await realpath(path) !== path) throw Error('Invalid themes directory');
+    if (!stat.isDirectory() || relative(path, await realpath(path))) throw Error('Invalid themes directory');
     return {path, stat};
   }
 
@@ -90,7 +90,7 @@ export function createLocalGallery(installRoot) {
       if (!sameFile(directoryIdentity, folder.stat)) throw Error('Themes directory changed');
       const path = join(folder.path, entry.name);
       const before = await lstat(path);
-      if (!eligible(before) || !sameFile(entry.stat, before) || await realpath(path) !== path) {
+      if (!eligible(before) || !sameFile(entry.stat, before) || relative(path, await realpath(path))) {
         throw Error('Theme changed');
       }
       const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
@@ -100,7 +100,12 @@ export function createLocalGallery(installRoot) {
           throw Error('Theme changed');
         }
         const data = Buffer.alloc(stat.size + 1);
-        const {bytesRead} = await handle.read({buffer: data, length: data.length, position: 0});
+        let bytesRead = 0;
+        while (bytesRead < data.length) {
+          const chunk = await handle.read(data, bytesRead, data.length - bytesRead, bytesRead);
+          if (!chunk.bytesRead) break;
+          bytesRead += chunk.bytesRead;
+        }
         const image = data.subarray(0, bytesRead);
         if (bytesRead !== stat.size || bytesRead < 12 || !matchesType(image, entry.type)) {
           throw Error('Invalid theme image');

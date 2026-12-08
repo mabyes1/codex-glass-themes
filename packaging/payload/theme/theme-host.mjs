@@ -45,8 +45,8 @@ async function publishAsset(name,contextId,isCurrent=()=>true,image){
   await sleep(5);
  }
  const type=JSON.stringify(image?.type ?? 'image/png');
- const track=image ? '' : '(window.__kenGlassAssetURLs ||= []).push(url);';
- const result=await evaluate(`(()=>{const url=URL.createObjectURL(new Blob(window.__kenGlassAssetChunks,{type:${type}}));${track}delete window.__kenGlassAssetChunks;return url})()`,true);
+ const track=image ? 'window.__kenGlassGalleryBlob={url,blob};' : '(window.__kenGlassAssetURLs ||= []).push(url);';
+ const result=await evaluate(`(()=>{const blob=new Blob(window.__kenGlassAssetChunks,{type:${type}});const url=URL.createObjectURL(blob);${track}delete window.__kenGlassAssetChunks;return url})()`,true);
  if(!result.result?.value)throw Error('Image upload failed: '+name);
  startupTiming?.assets?.push({name,bytes:data.length,ms:Math.round(performance.now()-assetStart)});
  return result.result.value;
@@ -92,13 +92,13 @@ function queueGallery({payload,executionContextId:contextId}){
    if(request.action==='list')response=await gallery.list();
    else {
     const image=await gallery.read(request.id);
-    response={url:await publishAsset('local theme',contextId,isCurrent,image),type:image.type};
+    response={url:await publishAsset('local theme',contextId,isCurrent,image)};
    }
   }catch{
    response={error:request.action==='list'?'Could not scan the themes folder.':'Could not read this image. Refresh the gallery and try again.'};
   }
   if(isCurrent())await call('Runtime.evaluate',{contextId,expression:
-   `(()=>{const response=${JSON.stringify(response)};const panel=window.__kenGlassPanel;if(panel?.receiveGallery)panel.receiveGallery(${request.requestId},response);else if(response.url)URL.revokeObjectURL(response.url)})()`
+   `(()=>{const response=${JSON.stringify(response)};const image=window.__kenGlassGalleryBlob;if(response.url&&image?.url===response.url){response.blob=image.blob;delete window.__kenGlassGalleryBlob}const panel=window.__kenGlassPanel;if(panel?.receiveGallery)panel.receiveGallery(${request.requestId},response);else if(response.url)URL.revokeObjectURL(response.url)})()`
   });
  }).catch(error=>{if(isCurrent())console.error(error.message);}).finally(()=>{if(galleryPending===job)galleryPending=null;});
 }
@@ -276,8 +276,8 @@ async function mountWhenReady(){
  await call('Runtime.evaluate',{expression:`(${showThemeLoading.toString()})()`});
  try{
   const evalStart=performance.now();
-  if(!await bindGalleryContext())return false;
-  const result=await call('Runtime.evaluate',{expression:source,contextId:galleryContext});
+  await bindGalleryContext();
+  const result=await call('Runtime.evaluate',{expression:source,contextId:galleryContext ?? undefined});
   const evalEnd=performance.now();
   if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));
   await nativeQueue;
