@@ -15,6 +15,7 @@ import {createTokenFeed} from './token-feed.mjs';
 import {acquireHostLease} from './host-lease.mjs';
 import {probeThemeStartup,showThemeLoading} from './startup-gate.mjs';
 import {createAccountSwitcher} from './account-switcher.mjs';
+import {createLocalGallery,parseGalleryRequest} from './local-gallery.mjs';
 const compatibility=getWindowsAppearancePolicy(release()).compatibility;
 const exec=promisify(execFile),dir=dirname(fileURLToPath(import.meta.url)),runtime=join(dir,'.runtime');
 await mkdir(runtime,{recursive:true});
@@ -26,10 +27,12 @@ const cdpHint=process.env.CODEX_THEME_CDP_HINT;
 await unlink(stopFile).catch(()=>{});
 const tokenFeed=createTokenFeed(join(process.env.CODEX_HOME||join(homedir(),'.codex'),'sessions'),{cursorPath:join(runtime,'token-cursors.json')});
 let source=null,startupTiming=null,assetQueue=Promise.resolve(),assetEpoch=0;
+const gallery=createLocalGallery(dirname(dir)),defaultContexts=new Map();
+let galleryContext=null,galleryPending=null;
 const assetFiles=new Set([...aquariumBackdrops.map(scene=>scene.file),'fish-atlas.png','fish-atlas-reef.png','fish-atlas-exotic.png','milky-way.png']);
-async function publishAsset(name,contextId,isCurrent=()=>true){
+async function publishAsset(name,contextId,isCurrent=()=>true,image){
  const assetStart=performance.now();
- const data=await readFile(join(dir,'assets',name));
+ const data=image?.data ?? await readFile(join(dir,'assets',name));
  const evaluate=(expression,returnByValue=false)=>{
   if(!isCurrent())throw Error('Theme renderer changed during asset upload');
   return call('Runtime.evaluate',{expression,contextId,returnByValue});
@@ -41,7 +44,9 @@ async function publishAsset(name,contextId,isCurrent=()=>true){
   if(result.exceptionDetails)throw Error('Image chunk upload failed: '+name);
   await sleep(5);
  }
- const result=await evaluate("(()=>{const url=URL.createObjectURL(new Blob(window.__kenGlassAssetChunks,{type:'image/png'}));(window.__kenGlassAssetURLs ||= []).push(url);delete window.__kenGlassAssetChunks;return url})()",true);
+ const type=JSON.stringify(image?.type ?? 'image/png');
+ const track=image ? '' : '(window.__kenGlassAssetURLs ||= []).push(url);';
+ const result=await evaluate(`(()=>{const url=URL.createObjectURL(new Blob(window.__kenGlassAssetChunks,{type:${type}}));${track}delete window.__kenGlassAssetChunks;return url})()`,true);
  if(!result.result?.value)throw Error('Image upload failed: '+name);
  startupTiming?.assets?.push({name,bytes:data.length,ms:Math.round(performance.now()-assetStart)});
  return result.result.value;
@@ -72,6 +77,30 @@ function queueAsset({payload:name,executionContextId:contextId}){
   try{url=await publishAsset(name,contextId,isCurrent);}catch(error){if(isCurrent())console.error(error.message);}
   if(isCurrent())await call('Runtime.evaluate',{expression:`window.__kenGlassPanel?.receiveAsset(${JSON.stringify(name)},${JSON.stringify(url)})`,contextId});
  }).catch(error=>{if(isCurrent())console.error(error.message);});
+}
+function queueGallery({payload,executionContextId:contextId}){
+ if(contextId!==galleryContext || galleryPending)return;
+ const request=parseGalleryRequest(payload);
+ if(!request)return;
+ const connection=socket,epoch=assetEpoch,job={};
+ galleryPending=job;
+ const isCurrent=()=>connection===socket&&socket.readyState===1&&epoch===assetEpoch&&contextId===galleryContext&&!stopping;
+ assetQueue=assetQueue.then(async()=>{
+  if(!isCurrent())return;
+  let response;
+  try{
+   if(request.action==='list')response=await gallery.list();
+   else {
+    const image=await gallery.read(request.id);
+    response={url:await publishAsset('local theme',contextId,isCurrent,image),type:image.type};
+   }
+  }catch{
+   response={error:request.action==='list'?'Could not scan the themes folder.':'Could not read this image. Refresh the gallery and try again.'};
+  }
+  if(isCurrent())await call('Runtime.evaluate',{contextId,expression:
+   `(()=>{const response=${JSON.stringify(response)};const panel=window.__kenGlassPanel;if(panel?.receiveGallery)panel.receiveGallery(${request.requestId},response);else if(response.url)URL.revokeObjectURL(response.url)})()`
+  });
+ }).catch(error=>{if(isCurrent())console.error(error.message);}).finally(()=>{if(galleryPending===job)galleryPending=null;});
 }
 let socket=null,seq=0,pending=new Map(),nativeQueue=Promise.resolve(),nativeRevision=0,stopping=false;
 let backdropWatch=null,nativeWanted=null,lastUsageSignature=null;
@@ -200,11 +229,24 @@ async function connect(){
  const target=targets.find(t=>t.type==='page'&&t.url==='app://-/index.html');if(!target)throw Error('Waiting for main window');
  socket=new WebSocket(target.webSocketDebuggerUrl);
  await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j});
- codexPid=mainPid;accountContext=null;accountAttempted=false;
- socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.executionContextsCleared'){lastUsageSignature=null;assetEpoch++;accountContext=null;accountAttempted=false;}const p=pending.get(m.id);if(p){clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}else if(m.method==='Runtime.bindingCalled'){
+ codexPid=mainPid;accountContext=null;accountAttempted=false;galleryContext=null;galleryPending=null;defaultContexts.clear();
+ socket.onmessage=e=>{const m=JSON.parse(e.data);
+ if(m.method==='Runtime.executionContextCreated'){
+  const context=m.params.context;
+  if(context.auxData?.isDefault)defaultContexts.set(context.auxData.frameId,context.id);
+ }else if(m.method==='Runtime.executionContextDestroyed'){
+  const id=m.params.executionContextId;
+  for(const [frame,context] of defaultContexts)if(context===id)defaultContexts.delete(frame);
+  if(galleryContext===id){galleryContext=null;galleryPending=null;}
+ }else if(m.method==='Runtime.executionContextsCleared'){
+  lastUsageSignature=null;assetEpoch++;accountContext=null;accountAttempted=false;
+  galleryContext=null;galleryPending=null;defaultContexts.clear();
+ }
+ const p=pending.get(m.id);if(p){clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}else if(m.method==='Runtime.bindingCalled'){
   if(m.params.name==='__kenGlassNative')onNative(m.params.payload);
   else if(m.params.name==='__kenGlassNativeCheck')checkBackdrop(m.params.payload).catch(e=>console.error(e.message));
   else if(m.params.name==='__kenGlassLoadAsset')queueAsset(m.params);
+  else if(m.params.name==='__kenGlassGallery')queueGallery(m.params);
   else if(m.params.name==='__kenAccountsRequest')handleAccounts(m.params).catch(()=>{});
  }};
  socket.onclose=()=>{assetEpoch++;nativeRevision++;clearTimeout(nativeRetryTimer);nativeRetryTimer=null;backdropWatch?.off();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('CDP disconnected'))}pending.clear()};
@@ -213,12 +255,18 @@ async function connect(){
  await call('Runtime.addBinding',{name:'__kenGlassNative'});
  await call('Runtime.addBinding',{name:'__kenGlassNativeCheck'});
  await call('Runtime.addBinding',{name:'__kenGlassLoadAsset'});
+ await call('Runtime.addBinding',{name:'__kenGlassGallery'});
  if(accountSwitcher)await call('Runtime.addBinding',{name:'__kenAccountsRequest',executionContextName:accountWorld}).catch(()=>{});
  console.log(new Date().toISOString(),'Theme connected; waiting for app shell');
 }
+async function bindGalleryContext(){
+ const {frameTree}=await call('Page.getFrameTree');
+ galleryContext=frameTree.frame.url==='app://-/index.html' ? defaultContexts.get(frameTree.frame.id) ?? null : null;
+ return galleryContext!==null;
+}
 async function mountWhenReady(){
  const probe=await call('Runtime.evaluate',{expression:`(${probeThemeStartup.toString()})()`,returnByValue:true});
- if(probe.result?.value==='mounted')return true;
+ if(probe.result?.value==='mounted')return bindGalleryContext();
  if(probe.result?.value!=='ready')return false;
  const readyAt=performance.now();
  if(startupTiming)startupTiming.gateMs=Math.round(readyAt-startupTiming.start);
@@ -228,7 +276,8 @@ async function mountWhenReady(){
  await call('Runtime.evaluate',{expression:`(${showThemeLoading.toString()})()`});
  try{
   const evalStart=performance.now();
-  const result=await call('Runtime.evaluate',{expression:source});
+  if(!await bindGalleryContext())return false;
+  const result=await call('Runtime.evaluate',{expression:source,contextId:galleryContext});
   const evalEnd=performance.now();
   if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));
   await nativeQueue;
