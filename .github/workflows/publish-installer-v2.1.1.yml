@@ -1,0 +1,51 @@
+name: Publish Windows installer v2.1.1
+on:
+  push:
+    branches: [release/windows-installer-v2.1.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3f0ee94139030bc4ad4c776d9f96cd782a17365c
+          persist-credentials: false
+      - name: Build the installer
+        shell: powershell
+        run: |
+          & .\packaging\Get-NodeRuntime.ps1
+          & .\packaging\Build-Installer.ps1 -Version 2.1.1
+      - name: Publish the verified asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=ChatGPT-Glass-Themes-Setup-2.1.1-win-x64.exe
+          path="dist/$asset"
+          size=$(wc -c < "$path" | tr -d '[:space:]')
+          test "$size" -gt 0
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          release=$(gh api "$endpoint" --paginate --jq '.[] | select(.tag_name == "v2.1.1")')
+          if [ -z "$release" ]; then
+            gh release create v2.1.1 --repo "$GITHUB_REPOSITORY" --target 3f0ee94139030bc4ad4c776d9f96cd782a17365c --draft --prerelease --title 'v2.1.1 · Choose where to install' --notes 'Use Browse to select a dedicated folder on a local NTFS drive. The wallpaper gallery uses the themes folder inside the selected location.'
+            release=$(gh api "$endpoint" --paginate --jq '.[] | select(.tag_name == "v2.1.1")')
+          fi
+          id=$(jq -er '.id' <<< "$release")
+          existing=$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset and .state == "uploaded") | .size' <<< "$release")
+          if [ -n "$existing" ]; then
+            test "$existing" = "$size"
+          else
+            test "$(jq -r .draft <<< "$release")" = true
+            failed=$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset and .state != "uploaded") | .id' <<< "$release")
+            if [ -n "$failed" ]; then
+              gh api --method DELETE "$endpoint/assets/$failed"
+            fi
+            gh release upload v2.1.1 "$path" --repo "$GITHUB_REPOSITORY"
+          fi
+          actual=$(gh api "$endpoint/$id" | jq -er --arg asset "$asset" '.assets[] | select(.name == $asset and .state == "uploaded") | .size')
+          test "$actual" = "$size"
+          gh api --method PATCH "$endpoint/$id" -f target_commitish=3f0ee94139030bc4ad4c776d9f96cd782a17365c -F draft=false -F prerelease=true --jq .html_url
