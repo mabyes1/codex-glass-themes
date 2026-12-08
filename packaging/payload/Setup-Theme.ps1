@@ -6,6 +6,7 @@ Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
 $product='CodexGlassThemes';$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $InstallRoot=[IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
 $marker=Join-Path $InstallRoot 'installation.json'
+$themesFolder=Join-Path $InstallRoot 'themes'
 $runKey='Registry::HKEY_USERS\'+$sid+'\Software\Microsoft\Windows\CurrentVersion\Run'
 $runName='CodexGlassThemeAutoAttach'
 $loginTaskName='CodexGlassThemeAutoAttach-'+$sid
@@ -36,7 +37,14 @@ function Assert-InstallRoot {
         if($owner.product -ne $product -or $owner.sid -ne $sid -or $owner.root -ne $InstallRoot){throw 'The existing folder belongs to another installation and has been left intact.'}
         if($Action -eq 'Stage'){throw 'Deployment testing requires a new or empty directory. The existing installation has been retained.'}
         if($Action -eq 'Install' -and $owner.mode -eq 'Install'){throw 'This version is already installed. To reinstall, uninstall it from Windows Installed apps first. Theme preferences will be retained.'}
-    }elseif((Test-Path -LiteralPath $InstallRoot) -and @(Get-ChildItem -LiteralPath $InstallRoot -Force).Count){throw 'The installation folder contains other files. Use an empty, dedicated folder.'}
+    }elseif(Test-Path -LiteralPath $InstallRoot){
+        $otherFiles=@(Get-ChildItem -LiteralPath $InstallRoot -Force | Where-Object {$_.FullName -ne $themesFolder -or $Action -eq 'Stage'})
+        if($otherFiles.Count){throw 'The installation folder contains other files. Use an empty, dedicated folder.'}
+    }
+    if($Action -ne 'Uninstall'){
+        Assert-OrdinaryPath $themesFolder
+        if((Test-Path -LiteralPath $themesFolder) -and !(Test-Path -LiteralPath $themesFolder -PathType Container)){throw 'The themes path must be a folder.'}
+    }
 }
 function Get-Requirements {
     if(![Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64'){throw 'This installer requires Windows x64.'}
@@ -140,6 +148,7 @@ function Start-IndependentWatcher($package){
 }
 function Assert-RemovalTree([string]$directory){
     foreach($entry in @(Get-ChildItem -LiteralPath $directory -Force)){
+        if($entry.FullName -eq $themesFolder){continue}
         if($entry.Attributes -band [IO.FileAttributes]::ReparsePoint){
             if($entry.LinkType -ne 'Junction' -or $entry.Parent.FullName -ne (Join-Path $InstallRoot '.arg')){throw 'An unexpected redirected item was found and retained.'}
             $aliasOwner=Read-Json (Join-Path $InstallRoot '.arg\argument-alias-owner.json')
@@ -152,13 +161,14 @@ function Remove-OwnedTree([string]$directory){
     $full=[IO.Path]::GetFullPath($directory)
     if($full -ne $InstallRoot -and !$full.StartsWith($InstallRoot+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Refusing to delete a path outside the installation directory.'}
     foreach($entry in @(Get-ChildItem -LiteralPath $full -Force)){
+        if($entry.FullName -eq $themesFolder){continue}
         if($entry.Attributes -band [IO.FileAttributes]::ReparsePoint){
             if($entry.LinkType -ne 'Junction' -or $entry.Parent.FullName -ne (Join-Path $InstallRoot '.arg')){throw 'An unexpected redirected item was found and retained.'}
             [IO.Directory]::Delete($entry.FullName)
         }elseif($entry.PSIsContainer){Remove-OwnedTree $entry.FullName}
         else{Remove-Item -LiteralPath $entry.FullName -Force}
     }
-    [IO.Directory]::Delete($full)
+    if($full -ne $InstallRoot -or !@(Get-ChildItem -LiteralPath $full -Force).Count){[IO.Directory]::Delete($full)}
 }
 try{
     Assert-InstallRoot
@@ -200,6 +210,7 @@ try{
     Write-Json $marker @{product=$product;version=$manifest.version;sid=$sid;root=$InstallRoot;mode=$(if($Action -eq 'Stage'){'Stage'}else{'Preparing'});installedAt=(Get-Date).ToString('o')}
     foreach($file in $manifest.files){$target=Join-Path $InstallRoot $file.path;Assert-OrdinaryPath $target;New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)|Out-Null;Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file.path) -Destination $target -Force}
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'payload.json') -Destination (Join-Path $InstallRoot 'payload.json') -Force
+    New-Item -ItemType Directory -Path $themesFolder -Force | Out-Null
     if($Action -eq 'Stage'){[ordered]@{ok=$true;action=$Action;root=$InstallRoot;files=$manifest.files.Count;systemSettingsChanged=$false}|ConvertTo-Json -Compress;exit 0}
     $runtime=Join-Path $InstallRoot '.runtime-auto';New-Item -ItemType Directory -Force -Path $runtime|Out-Null
     $backupPath=Join-Path $runtime 'startup-backup.json'
