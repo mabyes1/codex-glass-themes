@@ -9,7 +9,7 @@ function installUsageShortcuts() {
     nav{display:flex;gap:6px}button{font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:7px;height:28px;padding:0 11px;border:1px solid var(--kg-stroke,#ffffff25);border-radius:9px;background:color-mix(in srgb,var(--kg-menu,#17202b) 60%,transparent);backdrop-filter:blur(24px) saturate(135%);-webkit-app-region:no-drag}
     button:hover{background:var(--kg-hover,#ffffff25)}button:focus-visible{outline:2px solid var(--kg-focus,#9df)}strong{font-weight:600;font-variant-numeric:tabular-nums}span{opacity:.8}.meter{width:34px;height:3px;background:#8885;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--kg-link,#98d4e4);width:0;transition:width .3s}
     button:disabled{opacity:.55;cursor:wait}@media(max-width:1050px){:host{left:345px}.meter{display:none}button{padding:0 7px;gap:4px}}@media(max-width:780px){:host{left:340px}button{padding:0 5px}span{display:none}}@media(max-width:620px){:host{display:none}}
-  </style><nav aria-label="額度快捷區"><button id="primary" title="讀取 5 小時額度"><span>5 小時</span><strong>—</strong><b class="meter"><i></i></b></button><button id="weekly" title="讀取每週額度"><span>每週</span><strong>—</strong><b class="meter"><i></i></b></button><button id="reset" title="開啟原生重置券視窗；仍需確認"><span>重置券</span><strong>—</strong></button></nav>`;
+  </style><nav aria-label="Usage shortcuts"><button id="primary" title="View 5-hour usage"><span>5 hours</span><strong>—</strong><b class="meter"><i></i></b></button><button id="weekly" title="View weekly usage"><span>Weekly</span><strong>—</strong><b class="meter"><i></i></b></button><button id="reset" title="Open native reset credits dialog; confirmation required"><span>Reset credits</span><strong>—</strong></button></nav>`;
   document.body.append(host);
   let client, unsubscribe, disposed = false, busy = false, updatedAt = 0;
   const button = () => document.querySelector('[aria-label="開啟個人檔案選單"],[aria-label="Open profile menu"]');
@@ -37,11 +37,11 @@ function installUsageShortcuts() {
     busy = true;
     try {
       const b = button();
-      if (!b) throw Error('找不到原生帳號選單');
+      if (!b) throw Error('Native account menu not found');
       if (b.getAttribute('aria-expanded') !== 'true') b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}));
       for (let n=0;n<20&&!nativeMenu();n++) await wait(50);
       const menu = nativeMenu();
-      if (!menu) throw Error('原生選單未開啟');
+      if (!menu) throw Error('Native menu did not open');
       const usage = [...menu.querySelectorAll('[role="menuitem"]')].find(e => /^(剩餘用量|Usage|Remaining usage)$/.test(e.innerText.trim()));
       if (usage && usage.parentElement.dataset.state !== 'open') select(usage);
       if (reset) {
@@ -50,7 +50,7 @@ function installUsageShortcuts() {
           target = [...menu.querySelectorAll('[role="menuitem"],button')].find(e => /可用重置|resets? available|available resets?/i.test(e.innerText) && e.children.length < 10);
           if (!target) await wait(50);
         }
-        if (!target) throw Error('重置入口尚未就緒，請在原生用量區開啟');
+        if (!target) throw Error('Reset option is not ready. Open it from the native usage menu');
         target.click();
       }
     } catch (error) {
@@ -93,14 +93,14 @@ function installUsageShortcuts() {
       const b = shadow.getElementById(id), value = Number.isFinite(win?.used_percent) ? Math.max(0,Math.min(100,100-win.used_percent)) : null;
       b.querySelector('strong').textContent = value == null ? '—' : `${Math.round(value)}%`;
       b.querySelector('i').style.width = `${value ?? 0}%`;
-      const label = id === 'primary' ? '5 小時' : '每週';
-      const reset = Number.isFinite(win?.reset_at) ? new Date(win.reset_at*1000).toLocaleString() : '尚無資料';
-      b.title = `${label}剩餘 ${value == null ? '尚無資料' : Math.round(value)+'%'}\n恢復時間：${reset}\n點擊查看原生用量明細`;
+      const label = id === 'primary' ? '5 hours' : 'Weekly';
+      const reset = Number.isFinite(win?.reset_at) ? new Date(win.reset_at*1000).toLocaleString() : 'No data';
+      b.title = `${label} remaining ${value == null ? 'No data' : Math.round(value)+'%'}\nReset time: ${reset}\nClick to view native usage details`;
       b.setAttribute('aria-label',b.title);
     }
     const reset = shadow.getElementById('reset'), count = data?.rate_limit_reset_credits?.available_count;
-    reset.querySelector('strong').textContent = Number.isFinite(count) ? `${count} 次` : '—';
-    reset.title = `重置券 ${Number.isFinite(count) ? count+' 次' : '尚無資料'}；點擊開啟原生視窗，仍需確認`;
+    reset.querySelector('strong').textContent = Number.isFinite(count) ? `${count}` : '—';
+    reset.title = `Reset credits: ${Number.isFinite(count) ? count+' available' : 'No data'}; click to open the native dialog. Confirmation required`;
     reset.setAttribute('aria-label',reset.title);
   }
   function connect() {
@@ -145,7 +145,7 @@ function installUsageShortcuts() {
   prefs.mode = {desktop:'clear', silver:'clear', blue:'color'}[prefs.mode] || prefs.mode;
   if (!['clear', 'color', 'image', 'aquarium', 'cosmos', 'original'].includes(prefs.mode)) prefs.mode = 'clear';
   prefs.aquariumMotion = prefs.aquariumMotion !== false;
-  const oceanScenes=Array.isArray(aquariumImage)?aquariumImage:[{id:'original',name:'深海微光',description:'冷光與銀影，安靜的深藍。',url:aquariumImage}];
+  const oceanScenes=Array.isArray(aquariumImage)?aquariumImage:[{id:'original',name:'Deep Sea Glow',description:'Cool light and silver shadows in tranquil deep blue.',url:aquariumImage}];
   prefs.aquariumScene=oceanScenes.some(scene=>scene.id===prefs.aquariumScene)?prefs.aquariumScene:'original';
   prefs.cosmosMotion = prefs.cosmosMotion !== false;
   delete prefs.cosmosScene;
@@ -197,74 +197,82 @@ function installUsageShortcuts() {
   const shadow = host.attachShadow({mode:'open'});
   shadow.innerHTML = `<style>${panelCss}</style>
 
-  <button id="toggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel" aria-label="開啟佈景工作室"><span id="toggle-dot" aria-hidden="true"></span>佈景</button>
+  <button id="toggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel" aria-label="Open Theme Studio"><span id="toggle-dot" aria-hidden="true"></span>Theme</button>
   <section id="panel" hidden role="dialog" aria-modal="false" aria-labelledby="panel-title">
-    <header class="panel-header"><div><div class="eyebrow">CODEX GLASS</div><h1 id="panel-title">佈景工作室</h1><p class="subtitle" id="active-name">替今天的工作換個心情。</p></div><button id="close" aria-label="關閉佈景工作室">×</button></header>
+    <header class="panel-header"><div><div class="eyebrow">CODEX GLASS</div><h1 id="panel-title">Theme Studio</h1><p class="subtitle" id="active-name">Set the mood for your workday.</p></div><button id="close" aria-label="Close Theme Studio">×</button></header>
     <div class="panel-body">
-      <div class="choices" role="group" aria-label="背景種類">
-        <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear" aria-hidden="true"></span>清透</button>
-        <button class="choice" data-mode="color"><span class="swatch" id="swatch-color" aria-hidden="true"></span>配色</button>
-        <button class="choice" data-mode="image"><span class="swatch" id="swatch-image" aria-hidden="true"></span>圖片</button>
-        <button class="choice" data-mode="aquarium"><span class="swatch" id="swatch-aquarium" aria-hidden="true"></span>水族館</button>
-        <button class="choice" data-mode="cosmos"><span class="swatch" id="swatch-cosmos" aria-hidden="true"></span>宇宙</button>
+      <div class="choices" role="group" aria-label="Background type">
+        <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear" aria-hidden="true"></span>Clear</button>
+        <button class="choice" data-mode="color"><span class="swatch" id="swatch-color" aria-hidden="true"></span>Colours</button>
+        <button class="choice" data-mode="image"><span class="swatch" id="swatch-image" aria-hidden="true"></span>Image</button>
+        <button class="choice" data-mode="aquarium"><span class="swatch" id="swatch-aquarium" aria-hidden="true"></span>Aquarium</button>
+        <button class="choice" data-mode="cosmos"><span class="swatch" id="swatch-cosmos" aria-hidden="true"></span>Cosmos</button>
       </div>
       <div id="gallery-control">
-        <div class="section-heading"><strong>精選佈景</strong><span>點選縮圖，立即套用</span></div>
-        <div id="gallery" role="group" aria-label="精選配色"></div>
+        <div class="section-heading"><strong>Featured themes</strong><span>Click a thumbnail to apply</span></div>
+        <div id="gallery" role="group" aria-label="Featured palettes"></div>
       </div>
-      <details id="palette-control" hidden><summary>微調這組配色</summary>
-        <div class="palette"><label>底色<input id="color-base" type="color"></label><label>左側光暈<input id="color-left" type="color"></label><label>右側光暈<input id="color-right" type="color"></label></div>
-        <button class="action" id="reset-colors">重設為經典藍紫</button><p class="note">明亮底色會搭配深色字，深色底色會搭配淺色字。</p>
+      <details id="palette-control" hidden><summary>Fine-tune this palette</summary>
+        <div class="palette"><label>Base colour<input id="color-base" type="color"></label><label>Left glow<input id="color-left" type="color"></label><label>Right glow<input id="color-right" type="color"></label></div>
+        <button class="action" id="reset-colors">Reset to classic blue and purple</button><p class="note">Light backgrounds use dark text; dark backgrounds use light text.</p>
       </details>
       <div id="image-control" hidden>
-        <p id="image-name">選一張喜歡的照片，讓它陪你工作。</p>
-        <button class="action" id="choose">選擇背景圖片…</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
-        <label for="shade" class="range-label">圖片暗化<output id="shade-value"></output></label><input id="shade" type="range" min="0" max="65">
-        <p class="note">圖片保存在本機。PNG、JPG、WebP、AVIF，最大 12 MB。</p>
+        <p id="image-name">Choose a favourite photo as your background.</p>
+        <details id="local-themes">
+          <summary>Local themes gallery</summary>
+          <button class="action" id="refresh-themes">Refresh themes</button>
+          <p id="theme-gallery-status" role="status"></p>
+          <div id="theme-gallery-list" aria-label="Local themes"></div>
+          <img id="theme-preview" alt="" hidden>
+          <button class="action" id="use-theme" disabled>Use this background</button>
+        </details>
+        <button class="action" id="choose">Choose background image…</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+        <label for="shade" class="range-label">Image darkening<output id="shade-value"></output></label><input id="shade" type="range" min="0" max="65">
+        <p class="note">Images are stored locally. PNG, JPG, WebP or AVIF, up to 12 MB.</p>
       </div>
       <div id="aquarium-control" hidden>
-        <div class="section-heading"><strong>海底風景</strong><span>點選換一片海</span></div>
-        <div id="ocean-gallery" role="group" aria-label="深海背景"></div>
+        <div class="section-heading"><strong>Underwater scenes</strong><span>Choose a different ocean</span></div>
+        <div id="ocean-gallery" role="group" aria-label="Deep sea backgrounds"></div>
         <p class="note" id="ocean-description"></p>
-        <p class="note">16 種魚魚：鯨鯊、魟魚、雙髻鯊、海鰻、河豚、海馬、麒麟魚、花鱸，還有小丑魚等熟面孔。</p>
-        <label class="range-label" for="fish-count">魚魚數量<output id="fish-count-value"></output></label>
+        <p class="note">16 fish species: whale sharks, rays, hammerheads, eels, pufferfish, seahorses, dragonets, sea bass, clownfish and more.</p>
+        <label class="range-label" for="fish-count">Fish count<output id="fish-count-value"></output></label>
         <input id="fish-count" type="range" min="14" max="90" step="1">
-        <div class="reading-options fish-density" role="group" aria-label="魚群密度"><button data-fish-count="24">悠游 · 24</button><button data-fish-count="60">熱鬧 · 60</button><button data-fish-count="90">滿滿魚魚 · 90</button></div>
-        <p class="note" id="token-feed-status" role="status">Token 飼料：等候本機用量事件…</p>
-        <p class="note">每 10,000 tokens 換一顆，啟動後累積。Astra 🥹✨ · Sol 😋💕 · Terra 😑💭 · Luna 🤢🤮。</p>
-        <div class="section-heading"><strong>手動試吃</strong><span>一次 6 顆 · 不計入 token 用量</span></div>
-        <div class="food-tasting" role="group" aria-label="選一種飼料試吃">
-          <button data-food-tier="astra" title="Astra · 金色飼料">✦ Astra <span>🥹✨</span></button>
-          <button data-food-tier="sol" title="Sol · 高級飼料">◈ Sol <span>😋💕</span></button>
-          <button data-food-tier="terra" title="Terra · 普通飼料">⬡ Terra <span>😑💭</span></button>
-          <button data-food-tier="luna" title="Luna · 大便口味飼料">💩 Luna <span>🤢🤮</span></button>
+        <div class="reading-options fish-density" role="group" aria-label="Fish density"><button data-fish-count="24">Calm · 24</button><button data-fish-count="60">Lively · 60</button><button data-fish-count="90">Packed · 90</button></div>
+        <p class="note" id="token-feed-status" role="status">Token food: waiting for local usage events…</p>
+        <p class="note">One pellet per 10,000 tokens, accumulated since startup.Astra 🥹✨ · Sol 😋💕 · Terra 😑💭 · Luna 🤢🤮。</p>
+        <div class="section-heading"><strong>Manual feeding</strong><span>6 pellets at a time · not counted towards token usage</span></div>
+        <div class="food-tasting" role="group" aria-label="Choose a food to try">
+          <button data-food-tier="astra" title="Astra · Golden food">✦ Astra <span>🥹✨</span></button>
+          <button data-food-tier="sol" title="Sol · Premium food">◈ Sol <span>😋💕</span></button>
+          <button data-food-tier="terra" title="Terra · Standard food">⬡ Terra <span>😑💭</span></button>
+          <button data-food-tier="luna" title="Luna · Poop-flavoured food">💩 Luna <span>🤢🤮</span></button>
         </div>
-        <p class="note" id="food-tasting-status" role="status">選個口味，看看魚魚的表情。</p>
-        <label class="range-label" for="aquarium-pause">暫停游動<input id="aquarium-pause" type="checkbox"></label>
-        <p class="note">休息時留下靜態魚影。也會配合系統的減少動態效果設定。</p>
+        <p class="note" id="food-tasting-status" role="status">Choose a flavour and watch the fish react.</p>
+        <label class="range-label" for="aquarium-pause">Pause swimming<input id="aquarium-pause" type="checkbox"></label>
+        <p class="note">Pausing keeps the fish still. Respects the system reduced-motion setting.</p>
       </div>
       <div id="cosmos-control" hidden>
-        <div class="aquarium-title"><span aria-hidden="true">✧</span><div><strong>銀河星海</strong><p class="note">銀河在遠方延伸，彗星偶爾劃過寂靜。</p></div></div>
-        <label class="range-label" for="cosmos-pause">暫停星空<input id="cosmos-pause" type="checkbox"></label>
-        <p class="note">暫停時保留眼前的風景，也會配合系統的減少動態效果設定。</p>
+        <div class="aquarium-title"><span aria-hidden="true">✧</span><div><strong>Milky Way</strong><p class="note">The distant Milky Way stretches across the sky, with occasional passing comets.</p></div></div>
+        <label class="range-label" for="cosmos-pause">Pause starfield<input id="cosmos-pause" type="checkbox"></label>
+        <p class="note">Pausing preserves the current scene and respects the system reduced-motion setting.</p>
       </div>
       <div class="control" id="desktop-control">
-        <div class="section-heading" style="margin-top:0"><strong>閱讀舒適度</strong><span>各佈景共用</span></div>
-        <div class="reading-options" role="group" aria-label="閱讀舒適度">
-          <button data-reading="30">輕盈</button><button data-reading="50">均衡</button><button data-reading="85">專注</button>
+        <div class="section-heading" style="margin-top:0"><strong>Reading comfort</strong><span>Shared across themes</span></div>
+        <div class="reading-options" role="group" aria-label="Reading comfort">
+          <button data-reading="30">Light</button><button data-reading="50">Balanced</button><button data-reading="85">Focus</button>
         </div>
-        <p class="note">專注模式加厚閱讀區、卡片與輸入框的底色。</p>
-        <label for="opacity" class="range-label"><span id="opacity-label">背景濃度</span><output id="opacity-value"></output></label><input id="opacity" type="range" min="0" max="100" step="1">
-        <div class="range-ends"><span id="opacity-low">更清透</span><span>更濃郁</span></div>
+        <p class="note">Focus mode increases the background opacity of reading areas, cards and input boxes.</p>
+        <label for="opacity" class="range-label"><span id="opacity-label">Background opacity</span><output id="opacity-value"></output></label><input id="opacity" type="range" min="0" max="100" step="1">
+        <div class="range-ends"><span id="opacity-low">Clearer</span><span>More opaque</span></div>
         <p class="note" id="opacity-note"></p>
-        <details><summary>透明效果</summary>
-          <label for="keep-foreground">保持文字與按鈕清晰<input id="keep-foreground" type="checkbox"></label>
-          <label id="blur-control" for="background-blur" class="range-label">毛玻璃背景<input id="background-blur" type="checkbox"></label>
-          <p class="note">毛玻璃柔化視窗後方的桌面。</p>
+        <details><summary>Transparency effects</summary>
+          <label for="keep-foreground">Keep text and buttons clear<input id="keep-foreground" type="checkbox"></label>
+          <label id="blur-control" for="background-blur" class="range-label">Frosted glass background<input id="background-blur" type="checkbox"></label>
+          <p class="note">Frosted glass blurs the desktop behind the window.</p>
         </details>
       </div>
     </div>
-    <footer class="panel-footer"><div class="footer-actions"><button id="original">還原 Codex 原始外觀</button><button id="done">完成</button></div><div id="status" role="status" aria-live="polite"></div></footer>
+    <footer class="panel-footer"><div class="footer-actions"><button id="original">Restore original Codex appearance</button><button id="done">Done</button></div><div id="status" role="status" aria-live="polite"></div></footer>
   </section>`;
   document.body.append(host);
   const $ = id => shadow.getElementById(id);
@@ -292,7 +300,7 @@ function installUsageShortcuts() {
     $('gallery').append(button);
   }
   const selectedPreset = () => presets.find(p => Object.keys(firstColors).every(k => p.colors[k].toLowerCase() === prefs.colors[k].toLowerCase()));
-  const save = () => { try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { $('status').textContent = '目前可用，但無法儲存偏好。'; } };
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { $('status').textContent = 'Theme applied, but preferences could not be saved.'; } };
   const backgroundStrength = () => prefs.mode === 'cosmos' ? prefs.cosmosOpacity : prefs.mode === 'aquarium' ? prefs.aquariumOpacity : prefs.backgroundOpacity;
   function restoreTheme() {
     root.removeAttribute('data-ken-glass');
@@ -300,14 +308,14 @@ function installUsageShortcuts() {
     t === null ? root.removeAttribute('data-theme') : root.setAttribute('data-theme', t);
   }
   function status() {
-    $('status').textContent = prefs.mode === 'cosmos' ? `已自動儲存 · 銀河星海 · ${cosmos.getDiagnostics().running ? '星空流動中' : '靜靜看星空'}` : prefs.mode === 'aquarium' ? `已自動儲存 · ${oceanScene().name} · ${prefs.aquariumFishCount} 隻魚 · ${aquarium.getDiagnostics().running ? '悠游中' : '靜靜看海'}` : prefs.mode === 'original' ? '已還原原始外觀' :
-      prefs.keepForeground ? `已自動儲存 · 背景 ${prefs.backgroundOpacity}% · ${compatibility ? '相容模式模擬玻璃' : prefs.backgroundBlur ? '毛玻璃' : '清透玻璃'}` : `已自動儲存 · 視窗不透明度 ${prefs.opacity}%`;
+    $('status').textContent = prefs.mode === 'cosmos' ? `Saved automatically · Milky Way · ${cosmos.getDiagnostics().running ? 'Stars in motion' : 'Starfield paused'}` : prefs.mode === 'aquarium' ? `Saved automatically · ${oceanScene().name} · ${prefs.aquariumFishCount} fish · ${aquarium.getDiagnostics().running ? 'Swimming' : 'Aquarium paused'}` : prefs.mode === 'original' ? 'Original appearance restored' :
+      prefs.keepForeground ? `Saved automatically · Background ${prefs.backgroundOpacity}% · ${compatibility ? 'Simulated glass (compatibility mode)' : prefs.backgroundBlur ? 'Frosted glass' : 'Clear glass'}` : `Saved automatically · Window opacity ${prefs.opacity}%`;
   }
   function native(force = false) {
     const value = {mode:prefs.mode === 'original' ? 'restore' : prefs.keepForeground ? compatibility ? 'restore' : 'background' : prefs.opacity === 100 ? 'restore' : 'set', opacity:prefs.keepForeground ? 100 : prefs.opacity, blur:!compatibility && (animatedMode() || prefs.backgroundBlur)};
     const signature = JSON.stringify(value);
     if (!force && signature === nativeSignature) { if (!nativeFailed) status(); return; }
-    if (typeof window.__kenGlassNative !== 'function') { $('status').textContent = '透明度助手未連線，請確認背景助手正在執行。'; return; }
+    if (typeof window.__kenGlassNative !== 'function') { $('status').textContent = 'Transparency helper disconnected. Ensure the background helper is running.'; return; }
     nativeSignature = signature;
     nativePending = true;
     window.__kenGlassNative(signature);
@@ -349,7 +357,7 @@ function installUsageShortcuts() {
     aquarium.setFishCount(prefs.aquariumFishCount);
     aquarium.setActive(mode === 'aquarium' && visibleBackground,prefs.aquariumMotion);
     cosmos.setActive(mode === 'cosmos' && visibleBackground,prefs.cosmosMotion);
-    $('active-name').textContent = mode === 'cosmos' ? `銀河星海 · 玻璃後的宇宙` : mode === 'aquarium' ? `${oceanScene().name} · ${prefs.aquariumFishCount} 隻魚陪你工作` : mode === 'color' ? `${preset?.name || '我的配色'} · ${expectedTheme === 'light' ? '明亮' : '深色'}玻璃` : mode === 'image' ? '圖片玻璃 · 讓喜歡的風景陪你工作' : mode === 'original' ? 'Codex 原始外觀' : '清透玻璃 · 留一點空間給桌面風景';
+    $('active-name').textContent = mode === 'cosmos' ? `Milky Way · Space behind glass` : mode === 'aquarium' ? `${oceanScene().name} · ${prefs.aquariumFishCount} fish swimming alongside you` : mode === 'color' ? `${preset?.name || 'My palette'} · ${expectedTheme === 'light' ? 'Light' : 'Dark'} glass` : mode === 'image' ? 'Image glass · Your favourite scenery' : mode === 'original' ? 'Original Codex appearance' : 'Clear glass · Let your desktop show through';
     $('toggle-dot').style.background = mode === 'color' || animatedMode() ? appearanceFor(prefs).background : mode === 'image' && imageURL ? `url(${JSON.stringify(imageURL)}) center/cover` : 'linear-gradient(135deg,#b5bdc9,#687686)';
     $('toggle').title = $('active-name').textContent;
     $('gallery-control').hidden = mode === 'image' || animatedMode();
@@ -357,7 +365,7 @@ function installUsageShortcuts() {
     shadow.querySelectorAll('[data-ocean-scene]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.oceanScene===prefs.aquariumScene)));
     shadow.querySelectorAll('[data-fish-count]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.fishCount)===prefs.aquariumFishCount)));
     $('ocean-description').textContent=oceanScene().description;
-    $('fish-count').value=prefs.aquariumFishCount;$('fish-count-value').textContent=prefs.aquariumFishCount+' 隻';
+    $('fish-count').value=prefs.aquariumFishCount;$('fish-count-value').textContent=prefs.aquariumFishCount+' fish';
     $('aquarium-pause').checked = !prefs.aquariumMotion;
     $('cosmos-control').hidden = mode !== 'cosmos';
     $('cosmos-pause').checked = !prefs.cosmosMotion;
@@ -370,16 +378,16 @@ function installUsageShortcuts() {
     $('opacity').min = prefs.keepForeground ? '0' : '55';
     $('opacity').value = prefs.keepForeground ? backgroundStrength() : prefs.opacity;
     $('opacity-value').textContent = $('opacity').value + '%';
-    $('opacity-label').textContent = prefs.keepForeground ? mode === 'cosmos' ? '夜色濃度' : mode === 'aquarium' ? '水色濃度' : '背景濃度' : '視窗不透明度';
-    $('opacity-low').textContent = prefs.keepForeground ? '更清透' : '更透明';
-    $('opacity-note').textContent = prefs.keepForeground ? '調整背景的濃淡，文字與按鈕維持清晰。' : '整個視窗一起變透明，包含文字與按鈕。';
+    $('opacity-label').textContent = prefs.keepForeground ? mode === 'cosmos' ? 'Sky opacity' : mode === 'aquarium' ? 'Water opacity' : 'Background opacity' : 'Window opacity';
+    $('opacity-low').textContent = prefs.keepForeground ? 'Clearer' : 'More transparent';
+    $('opacity-note').textContent = prefs.keepForeground ? 'Adjust background opacity while keeping text and buttons clear.' : 'Makes the entire window transparent, including text and buttons.';
     if (compatibility) {
-      $('panel-title').textContent = '佈景工作室 · 相容模式';
-      $('blur-control').firstChild.textContent = '柔化佈景背景';
-      $('blur-control').nextElementSibling.textContent = '模擬玻璃效果，柔化圖片與配色；不透出桌面。';
-      if (mode === 'clear') $('active-name').textContent = '中性玻璃 · 相容模式';
+      $('panel-title').textContent = 'Theme Studio · Compatibility mode';
+      $('blur-control').firstChild.textContent = 'Blur theme background';
+      $('blur-control').nextElementSibling.textContent = 'Simulates glass by blurring images and colours without revealing the desktop.';
+      if (mode === 'clear') $('active-name').textContent = 'Neutral glass · Compatibility mode';
     }
-    $('image-name').textContent = imageURL ? (typeof prefs.imageName === 'string' ? prefs.imageName : '已儲存的背景圖片') : '選一張喜歡的照片，讓它陪你工作。';
+    $('image-name').textContent = imageURL ? (typeof prefs.imageName === 'string' ? prefs.imageName : 'Saved background image') : 'Choose a favourite photo as your background.';
     $('shade').value = prefs.imageShade; $('shade-value').textContent = prefs.imageShade + '%';
     save(); if (updateNative || themeChanged) native(themeChanged); else if (!nativeFailed) status();
   }
@@ -392,7 +400,7 @@ function installUsageShortcuts() {
   $('close').onclick = $('done').onclick = () => open(false,true);
   shadow.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
     prefs.mode = b.dataset.mode; apply();
-    if (prefs.mode === 'image' && !imageURL) $('status').textContent = '選擇一張圖片，就能套用背景。';
+    if (prefs.mode === 'image' && !imageURL) $('status').textContent = 'Choose an image to apply as the background.';
   });
   for (const k of Object.keys(firstColors)) $('color-' + k).oninput = () => { prefs.colors[k] = $('color-' + k).value; apply(false); };
   $('reset-colors').onclick = () => { prefs.colors = {...firstColors}; apply(false); };
@@ -403,8 +411,8 @@ function installUsageShortcuts() {
   shadow.querySelectorAll('[data-fish-count]').forEach(b=>b.onclick=()=>{prefs.aquariumFishCount=Number(b.dataset.fishCount);apply(false);});
   shadow.querySelectorAll('[data-food-tier]').forEach(button=>button.onclick=()=>{
     const count=aquarium.previewFood(button.dataset.foodTier);
-    $('food-tasting-status').textContent=count?`${button.dataset.foodTier} · ${count} 顆試吃飼料落下了！`:
-      aquarium.getDiagnostics().running?'魚魚還在吃，等一下再撒。':'先恢復魚魚游動，就可以試吃。';
+    $('food-tasting-status').textContent=count?`${button.dataset.foodTier} · ${count} sample pellets dropped!`:
+      aquarium.getDiagnostics().running?'The fish are still eating. Wait a moment before feeding again.':'Resume swimming before feeding.';
     if(count)open(false);
   });
   $('cosmos-pause').onchange = () => { prefs.cosmosMotion = !$('cosmos-pause').checked; apply(false); };
@@ -436,15 +444,108 @@ function installUsageShortcuts() {
   }
   async function importFile(file) {
     if (!file) return;
-    if (!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type) || file.size > 12*1024*1024) throw Error('請選擇 12 MB 以下的 PNG、JPG、WebP 或 AVIF。');
-    const url = await new Promise((r,j) => { const reader = new FileReader(); reader.onload = () => r(reader.result); reader.onerror = () => j(Error('圖片讀取失敗。')); reader.readAsDataURL(file); });
+    if (!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type) || file.size > 12*1024*1024) throw Error('Choose a PNG, JPG, WebP or AVIF image under 12 MB.');
+    const url = await new Promise((r,j) => { const reader = new FileReader(); reader.onload = () => r(reader.result); reader.onerror = () => j(Error('Could not read the image.')); reader.readAsDataURL(file); });
     const img = new Image(); img.src = url; await img.decode();
-    if (img.naturalWidth * img.naturalHeight > 60000000) throw Error('圖片尺寸太大，請縮小後再選擇。');
+    if (img.naturalWidth * img.naturalHeight > 60000000) throw Error('The image dimensions are too large. Resize it and try again.');
     await storeImage(url);
     if (disposed) return;
-    imageURL = url; prefs.imageName = file.name; prefs.mode = 'image'; apply(); $('status').textContent = '圖片已儲存在本機。';
+    imageURL = url; prefs.imageName = file.name; prefs.mode = 'image'; apply(); $('status').textContent = 'Image saved locally.';
   }
   $('file').onchange = async () => { try { await importFile($('file').files[0]); } catch(e) { $('status').textContent = e.message; } finally { $('file').value = ''; } };
+  let galleryLoaded = false, galleryRequestId = 0, galleryRequest, galleryTimer, preview;
+  function galleryStatus(message) { $('theme-gallery-status').textContent = message; }
+  function clearPreview() {
+    if (preview) URL.revokeObjectURL(preview.url);
+    preview = null;
+    $('theme-preview').removeAttribute('src');
+    $('theme-preview').hidden = true;
+    $('use-theme').disabled = true;
+  }
+  function galleryBusy(busy) {
+    $('refresh-themes').disabled = busy;
+    for (const button of $('theme-gallery-list').querySelectorAll('button')) button.disabled = busy;
+    $('use-theme').disabled = busy || !preview;
+  }
+  function requestGallery(action, entry) {
+    if (galleryRequest || $('refresh-themes').disabled) return;
+    if (!window.__kenGlassGallery) {
+      galleryStatus('The local themes gallery is unavailable. You can still choose an image manually.');
+      return;
+    }
+    clearPreview();
+    if (action === 'list') $('theme-gallery-list').replaceChildren();
+    const requestId = ++galleryRequestId;
+    galleryRequest = {requestId, entry};
+    galleryBusy(true);
+    galleryStatus(entry ? 'Loading preview…' : 'Scanning the themes folder…');
+    galleryTimer = setTimeout(() => {
+      galleryRequest = null;
+      galleryBusy(false);
+      galleryStatus('The gallery request timed out. Try again.');
+    }, 30000);
+    window.__kenGlassGallery(JSON.stringify({requestId, action, id:entry?.id}));
+  }
+  async function receiveGallery(requestId, response) {
+    if (disposed || requestId !== galleryRequest?.requestId) {
+      if (response.url) URL.revokeObjectURL(response.url);
+      return;
+    }
+    clearTimeout(galleryTimer);
+    const {entry} = galleryRequest;
+    try {
+      if (response.error) throw Error(response.error);
+      if (!entry) {
+        galleryLoaded = true;
+        for (const image of response.images) {
+          const button = document.createElement('button');
+          button.className = 'action';
+          button.textContent = image.name;
+          button.onclick = () => requestGallery('read', image);
+          $('theme-gallery-list').append(button);
+        }
+        galleryStatus(response.missing ? 'Create a themes folder in your installation folder and add images.' :
+          response.limited ? 'Showing up to 200 images. Remove some files and refresh to see more.' :
+          response.images.length ? 'Select an image to preview it.' : 'Add PNG, JPEG, WebP or AVIF images to the themes folder, then refresh.');
+        return;
+      }
+      const img = new Image();
+      img.src = response.url;
+      await img.decode();
+      if (disposed) return;
+      if (img.naturalWidth * img.naturalHeight > 60000000) throw Error('The image dimensions are too large.');
+      preview = {url:response.url, name:entry.name, blob:response.blob};
+      $('theme-preview').src = preview.url;
+      $('theme-preview').alt = entry.name;
+      $('theme-preview').hidden = false;
+      galleryStatus(entry.name);
+    } catch (error) {
+      if (!disposed) galleryStatus(error.message || 'Could not preview this image.');
+    } finally {
+      if (response.url && preview?.url !== response.url) URL.revokeObjectURL(response.url);
+      galleryRequest = null;
+      if (!disposed) galleryBusy(false);
+    }
+  }
+  $('local-themes').ontoggle = () => {
+    if ($('local-themes').open && !galleryLoaded) requestGallery('list');
+  };
+  $('refresh-themes').onclick = () => requestGallery('list');
+  $('use-theme').onclick = async () => {
+    if (!preview) return;
+    galleryBusy(true);
+    try {
+      await importFile(new File([preview.blob], preview.name, {type:preview.blob.type}));
+      if (!disposed) {
+        clearPreview();
+        galleryStatus('Image saved locally.');
+      }
+    } catch (error) {
+      if (!disposed) galleryStatus(error.message || 'Could not save this image.');
+    } finally {
+      if (!disposed) galleryBusy(false);
+    }
+  };
   let checkScheduled = false, themeRepairs = 0, backdropRepairs = 0;
   function scheduleBackdropCheck() {
     if (checkScheduled) return;
@@ -502,16 +603,18 @@ function installUsageShortcuts() {
       if(disposed||!usage||!Array.isArray(usage.events))return;
       tokenUsage=usage;aquarium.feed(usage.events);
       const counts=usage.byModel||{};
-      $('token-feed-status').textContent=`Token 飼料 · ${(usage.totalTokens||0).toLocaleString()} tokens · `+
+      $('token-feed-status').textContent=`Token food · ${(usage.totalTokens||0).toLocaleString()} tokens · `+
         ['astra','sol','terra','luna'].map(k=>`${k} ${(counts[k]||0).toLocaleString()}`).join(' / ')+
-        (counts.unknown?` / 未知模型 ${counts.unknown.toLocaleString()}`:'')+(usage.errors?' · 部分紀錄暫時讀不到':'');
+        (counts.unknown?` / Unknown model ${counts.unknown.toLocaleString()}`:'')+(usage.errors?' · Some records are temporarily unavailable':'');
     },
     receiveAsset,
+    receiveGallery,
     importFile,
     open:() => open(true),
     dispose(restore = true) {
       window.__kenUsageShortcuts?.dispose();
       disposed = true; aquarium.dispose(); cosmos.dispose(); themeGuard.disconnect(); titleGuard.disconnect(); unsubscribeSystemTheme?.();
+      clearTimeout(galleryTimer); clearPreview();
       window.removeEventListener('message',backdropChanged);
       window.removeEventListener('focus',activated); document.removeEventListener('visibilitychange',visible);
       document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape,true);
@@ -527,5 +630,5 @@ function installUsageShortcuts() {
     if (disposed || !url) return;
     imageURL = url; $('swatch-image').style.backgroundImage = `url(${JSON.stringify(imageURL)})`;
     if (prefs.mode === 'image') apply(false);
-  }).catch(() => { if (!disposed && prefs.mode === 'image') $('status').textContent = '無法讀取已儲存的圖片，請重新選擇。'; });
+  }).catch(() => { if (!disposed && prefs.mode === 'image') $('status').textContent = 'Could not read the saved image. Choose it again.'; });
 })(CSS_PLACEHOLDER, APPEARANCE_PLACEHOLDER, PRESETS_PLACEHOLDER, PANEL_CSS_PLACEHOLDER, AQUARIUM_PLACEHOLDER, AQUARIUM_IMAGE_PLACEHOLDER, FISH_ATLAS_PLACEHOLDER, REEF_ATLAS_PLACEHOLDER, COSMOS_PLACEHOLDER, GALAXY_IMAGE_PLACEHOLDER, EXOTIC_ATLAS_PLACEHOLDER);

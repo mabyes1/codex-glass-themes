@@ -30,9 +30,9 @@ const server=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   res.end(`<!doctype html><html data-theme="dark"><head><meta charset="utf-8"></head><body><main data-app-shell-main-surface><h1>Compatibility acceptance fixture</h1><p>Colors, artwork, and readable foreground.</p></main><script>localStorage.clear();window.__kenGlassWin10Compat=${compatibility};window.nativeRequests=[];window.__kenGlassNative=value=>{nativeRequests.push(JSON.parse(value));queueMicrotask(()=>window.__kenGlassNativeResult?.(true,''));};</script><script>
 window.fixtureQuota={rate_limit:{primary_window:{used_percent:25,reset_at:1792800000},secondary_window:{used_percent:40,reset_at:1793000000}},rate_limit_reset_credits:{available_count:2}};
-window.fixtureQuery={state:{data:window.fixtureQuota,dataUpdatedAt:Date.now()}};
+window.fixtureQuery={queryKey:['rate-limit-status'],getObserversCount:()=>1,state:{data:window.fixtureQuota,dataUpdatedAt:Date.now()}};
 window.fixtureListeners=[];window.fixtureResetConfirm=0;
-const fixtureClient={getQueryCache:()=>({find:()=>window.fixtureQuery,subscribe:fn=>{window.fixtureListeners.push(fn);return ()=>{};}}),refetchQueries:()=>Promise.resolve()};
+const fixtureClient={getQueryCache:()=>({findAll:()=>[window.fixtureQuery],subscribe:fn=>{window.fixtureListeners.push(fn);return ()=>{};}}),refetchQueries:()=>Promise.resolve()};
 const profileButton=document.createElement('button');profileButton.setAttribute('aria-label','Open profile menu');profileButton.setAttribute('aria-controls','fixture-profile-menu');profileButton.setAttribute('aria-expanded','false');
 profileButton.__reactFiber$fixture={memoizedProps:{client:fixtureClient}};
 profileButton.addEventListener('pointerdown',()=>{profileButton.setAttribute('aria-expanded','true');if(document.getElementById('fixture-profile-menu'))return;const menu=document.createElement('div');menu.id='fixture-profile-menu';menu.innerHTML='<div role="menuitem">Usage</div><button>2 resets available</button>';menu.querySelector('[role="menuitem"]').__reactFiber$fixture={memoizedProps:{onSelect:()=>{}}};menu.querySelector('button').onclick=()=>{window.fixtureResetConfirm++;};document.body.append(menu);});document.body.append(profileButton);
@@ -50,7 +50,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let socket,sequence=0;const pending=new Map(),exceptions=[],results=[];
 function call(method,params={}){return new Promise((resolve,reject)=>{const id=++sequence;const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method));},15000);pending.set(id,{resolve,reject,timer});socket.send(JSON.stringify({id,method,params}));});}
 async function evaluate(expression){const value=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.ok(!value.exceptionDetails,JSON.stringify(value.exceptionDetails));return value.result.value;}
-async function until(expression){for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(100);}throw Error('Timed out: '+expression);}
+async function until(expression){for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(100);}throw Error('Timed out: '+expression+' at '+await evaluate('location.href')+' '+(exceptions[0]?.exceptionDetails.exception?.description||''));}
 try{
   let port;
   for(let i=0;i<150;i++){const text=await readFile(join(profile,'DevToolsActivePort'),'utf8').catch(()=>null);if(text){port=Number(text.split(/\r?\n/)[0]);break;}await delay(100);}
@@ -73,8 +73,8 @@ try{
       check(window.__kenUsageShortcuts.getDiagnostics().connected,'quota query cache connects');
       check(quota.getElementById('primary').querySelector('strong').textContent==='75%','quota primary shows remaining percentage');
       check(quota.getElementById('weekly').querySelector('strong').textContent==='60%','quota weekly shows remaining percentage');
-      check(quota.getElementById('primary').title.includes('恢復時間'),'quota reset time tooltip');
-      fixtureQuota.rate_limit.primary_window.used_percent=80;fixtureListeners.forEach(fn=>fn({query:{queryKey:['rate-limit-status']}}));
+      check(quota.getElementById('primary').title.includes('Reset time:'),'quota reset time tooltip');
+      fixtureQuota.rate_limit.primary_window.used_percent=80;fixtureListeners.forEach(fn=>fn({query:fixtureQuery}));
       check(quota.getElementById('primary').querySelector('strong').textContent==='20%','quota observes cache updates');
       quota.getElementById('reset').click();await new Promise(resolve=>setTimeout(resolve,120));
       check(fixtureResetConfirm===1&&fixtureQuota.rate_limit_reset_credits.available_count===2,'reset shortcut opens confirmation without consuming credit');
@@ -87,6 +87,30 @@ try{
       const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=='),c=>c.charCodeAt(0));
       await window.__kenGlassPanel.importFile(new File([png],'fixture.png',{type:'image/png'}));choose('image');
       check(state().hasImage&&background.style.background.includes('data:image/png'),'wallpaper imports into image mode');
+      let scans=0;
+      window.__kenGlassGallery=payload=>{
+        const {requestId,action}=JSON.parse(payload);
+        if(action==='list'){
+          scans++;
+          window.__kenGlassPanel.receiveGallery(requestId,{images:[{id:'fixture',name:scans===1?'Local wallpaper.png':'Refreshed wallpaper.png'}]});
+        }else{
+          const blob=new Blob([png],{type:'image/png'});
+          window.__kenGlassPanel.receiveGallery(requestId,{url:URL.createObjectURL(blob),blob});
+        }
+      };
+      $('local-themes').open=true;
+      const waitFor=async condition=>{for(let i=0;i<50&&!condition();i++)await new Promise(resolve=>setTimeout(resolve,20));};
+      const galleryButton=()=>$('theme-gallery-list').querySelector('button');
+      await waitFor(galleryButton);
+      check(galleryButton()?.textContent==='Local wallpaper.png','gallery discovers wallpapers when opened');
+      $('refresh-themes').click();
+      check(galleryButton()?.textContent==='Refreshed wallpaper.png','gallery refresh replaces results');
+      galleryButton().click();
+      await waitFor(()=>$('use-theme').disabled===false);
+      check(!$('theme-preview').hidden&&state().imageName==='fixture.png','preview leaves the applied image alone');
+      $('use-theme').click();
+      await waitFor(()=>state().imageName==='Refreshed wallpaper.png');
+      check(state().imageName==='Refreshed wallpaper.png'&&background.style.background.includes('data:image/png'),'gallery uses the persistent image import path');
       choose('aquarium');check(last().mode===(${compatibility}?'restore':'background')&&last().blur===!${compatibility},'aquarium native routing');
       check(window.__kenGlassPanel.getDiagnostics().aquarium.active,'aquarium remains available');
       $('aquarium-pause').checked=true;$('aquarium-pause').onchange();

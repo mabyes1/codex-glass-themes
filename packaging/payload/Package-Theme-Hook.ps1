@@ -149,6 +149,7 @@ function Sync-PackageThemeHook {
             Write-PackageThemeStatus 'entry-hook' 'Protected ChatGPT entry hook supplies CDP without package-wide debugging'
         }
         return
+    }
     $staged=$script:stagedThemeHook
     if($staged -and $staged.session -and $staged.package.PackageFullName -eq $package.PackageFullName){
         if($script:packageSession){Clear-PackageThemeHook -AllowRemovedPackage}

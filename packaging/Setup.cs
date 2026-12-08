@@ -10,8 +10,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ChatGPT Glass Themes Setup")]
 [assembly: AssemblyDescription("Current-user Codex theme installer")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.1.1.0")]
+[assembly: AssemblyFileVersion("2.1.1.0")]
 internal static class Setup {
     internal static readonly string DefaultRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"CodexGlass");
     static string Option(string[] args,string key) {
@@ -81,20 +81,31 @@ internal static class Setup {
     }
 }
 internal sealed class SetupForm:Form {
-    readonly string root,action;readonly Button install;readonly TextBox log;readonly Label status;readonly ProgressBar progress;
+    readonly string action;readonly Button install,browse;readonly TextBox log,path;readonly Label status;readonly ProgressBar progress;
     bool busy,finished;
     internal SetupForm(string installRoot,string selectedAction) {
-        root=installRoot;action=selectedAction;Text="ChatGPT Glass Themes";ClientSize=new Size(620,440);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(246,248,252);Font=new Font("Microsoft JhengHei UI",10);
-        var title=new Label{Text=action=="Uninstall"?"解除安裝自動主題":"讓每次啟動，都有喜歡的佈景。",Location=new Point(28,25),Size=new Size(570,42),Font=new Font(Font.FontFamily,19,FontStyle.Bold),ForeColor=Color.FromArgb(34,43,68)};
-        var detail=new Label{Text="ChatGPT.exe · Windows Codex 桌面版\r\n安裝後照常開啟原圖示，配色、圖片與玻璃效果自動套用。",Location=new Point(30,80),Size=new Size(560,54)};
-        var path=new Label{Text="安裝位置："+root,Location=new Point(30,145),Size=new Size(560,36),AutoEllipsis=true,ForeColor=Color.FromArgb(80,90,110)};
-        status=new Label{Text="適用 Windows 10 22H2 / Windows 11 x64（19045 以上）；請先安裝官方 Codex。",Location=new Point(30,190),Size=new Size(560,40)};
+        action=selectedAction;Text="ChatGPT Glass Themes";ClientSize=new Size(620,440);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(246,248,252);Font=new Font("Segoe UI",10);
+        var title=new Label{Text=action=="Uninstall"?"Uninstall automatic themes":"Make Codex your own.",Location=new Point(28,25),Size=new Size(570,50),Font=new Font(Font.FontFamily,19,FontStyle.Bold),ForeColor=Color.FromArgb(34,43,68)};
+        var detail=new Label{Text="ChatGPT.exe · Windows Codex desktop\r\nLaunch Codex normally to apply themes automatically.",Location=new Point(30,80),Size=new Size(560,60)};
+        var pathLabel=new Label{Text="Install location",Location=new Point(30,125),AutoSize=true};
+        path=new TextBox{Text=installRoot,AccessibleName="Install location",Location=new Point(30,150),Width=452,ReadOnly=action=="Uninstall"};
+        browse=new Button{Text="Browse…",Location=new Point(491,148),Size=new Size(99,28),Visible=action!="Uninstall"};
+        browse.Click+=Browse;
+        status=new Label{Text="Windows 10 22H2 / Windows 11 x64 (build 19045 or later). Install official Codex first.",Location=new Point(30,190),Size=new Size(560,40)};
         progress=new ProgressBar{Location=new Point(30,239),Size=new Size(560,8),Visible=false};
-        log=new TextBox{Location=new Point(30,261),Size=new Size(560,99),Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,BackColor=BackColor,Font=new Font("Microsoft JhengHei UI",9)};
-        install=new Button{Text=action=="Uninstall"?"解除安裝":"安裝並啟用",Location=new Point(411,381),Size=new Size(179,38),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(73,91,170),ForeColor=Color.White};
-        var close=new Button{Text="關閉",Location=new Point(297,381),Size=new Size(99,38)};
+        log=new TextBox{Location=new Point(30,261),Size=new Size(560,99),Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,BackColor=BackColor,Font=new Font("Segoe UI",9)};
+        install=new Button{Text=action=="Uninstall"?"Uninstall":"Install and enable",Location=new Point(411,381),Size=new Size(179,38),FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(73,91,170),ForeColor=Color.White};
+        var close=new Button{Text="Close",Location=new Point(297,381),Size=new Size(99,38)};
         close.Click+=(s,e)=>Close();install.Click+=Install;FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
-        Controls.AddRange(new Control[]{title,detail,path,status,progress,log,install,close});
+        Controls.AddRange(new Control[]{title,detail,pathLabel,path,browse,status,progress,log,install,close});
+    }
+    void Browse(object sender,EventArgs e) {
+        using(var dialog=new FolderBrowserDialog()){
+            dialog.Description="Choose or create a dedicated folder for Codex Glass Themes.";
+            dialog.SelectedPath=path.Text.Trim();
+            dialog.ShowNewFolderButton=true;
+            if(dialog.ShowDialog(this)==DialogResult.OK)path.Text=dialog.SelectedPath;
+        }
     }
     void Append(string text) {
         if(IsDisposed)return;if(InvokeRequired){BeginInvoke(new Action<string>(Append),text);return;}
@@ -103,19 +114,21 @@ internal sealed class SetupForm:Form {
             if(value.ContainsKey("ok")){
                 if((bool)value["ok"])return;
                 text=Convert.ToString(value["error"]);
-                object rollback;if(value.TryGetValue("rollbackError",out rollback)&&rollback!=null)text+="\r\n清理狀態："+Convert.ToString(rollback);
+                object rollback;if(value.TryGetValue("rollbackError",out rollback)&&rollback!=null)text+="\r\nCleanup status: "+Convert.ToString(rollback);
             }
         }catch{}
         log.AppendText(text+Environment.NewLine);
     }
     async void Install(object sender,EventArgs e) {
         if(finished){if(action!="Uninstall")Process.Start(new ProcessStartInfo("explorer.exe","shell:AppsFolder\\OpenAI.Codex_2p2nqsd0c76g0!App"){UseShellExecute=true});Close();return;}
-        busy=true;install.Enabled=false;progress.Visible=true;progress.Style=ProgressBarStyle.Marquee;status.Text="正在處理，請稍候…";
+        string root=path.Text.Trim();
+        if(root.Length==0){status.Text="Choose an installation folder.";path.Focus();return;}
+        busy=true;install.Enabled=false;path.ReadOnly=true;browse.Enabled=false;progress.Visible=true;progress.Style=ProgressBarStyle.Marquee;status.Text="Working, please wait…";
         try {
             int code=await Task.Run(()=>Setup.RunBackend(action,root,Append));
-            if(code!=0){status.Text="尚未完成；請查看下方原因後再試一次。";return;}
-            finished=true;status.Text=action=="Uninstall"?"已解除安裝；原本的主題偏好與圖片保留。":"已啟用！若 Codex 正在執行，請完整退出一次再開啟。";install.Text=action=="Uninstall"?"完成":"完成，開啟 Codex";
-        }catch(Exception error){Append(error.Message);status.Text="尚未完成；請查看下方原因。";}
-        finally{busy=false;install.Enabled=true;progress.Style=ProgressBarStyle.Blocks;}
+            if(code!=0){status.Text="Not completed. Check the details below and try again.";return;}
+            finished=true;status.Text=action=="Uninstall"?"Uninstalled. Your theme preferences and images have been retained.":"Enabled! If Codex is running, exit it completely and reopen it.";install.Text=action=="Uninstall"?"Finish":"Open Codex";
+        }catch(Exception error){Append(error.Message);status.Text="Not completed. See the details below.";}
+        finally{busy=false;install.Enabled=true;path.ReadOnly=finished||action=="Uninstall";browse.Enabled=!finished;progress.Style=ProgressBarStyle.Blocks;}
     }
 }
