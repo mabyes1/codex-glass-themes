@@ -7,6 +7,61 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 
 class AccountError extends Error {}
+class ReauthenticationRequired extends AccountError {
+  constructor() { super('Codex 拒絕這份已儲存的登入，請重新登入此帳號。'); }
+}
+
+const quotaRefreshIntervalMs = 30 * 60 * 1000;
+
+async function interruptible(promise, signal) {
+  if (!signal) return promise;
+  let abort;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      abort = () => reject(signal.reason);
+      if (signal.aborted) abort();
+      else signal.addEventListener('abort', abort, { once: true });
+    })]);
+  } finally {
+    signal.removeEventListener('abort', abort);
+  }
+}
+
+function accountPlan(value) {
+  switch (typeof value === 'string' ? value.toLowerCase() : '') {
+    case 'plus': return 'plus';
+    case 'pro':
+    case 'prolite':
+    case 'promax': return 'pro';
+    case 'team':
+    case 'business':
+    case 'self_serve_business_prolite':
+    case 'self_serve_business_usage_based': return 'business';
+    case 'free': return 'free';
+    case 'go': return 'go';
+    case 'ent26':
+    case 'enterprise_cbp_automation':
+    case 'enterprise_cbp_usage_based':
+    case 'enterprise': return 'enterprise';
+    case 'education':
+    case 'edu':
+    case 'edu_plus':
+    case 'edu_pro': return 'edu';
+    default: return null;
+  }
+}
+
+function readUsage(payload, account) {
+  if (!payload || (payload.accountId && payload.accountId !== account.workspace)) return null;
+  const quota = quotaSnapshot(payload);
+  const plan = accountPlan((payload.rateLimitsByLimitId?.codex || payload.rateLimits)?.planType);
+  return quota || plan ? { quota, plan, updatedAt: payload.updatedAt || Date.now() } : null;
+}
+
+function planClaim(claims, workspace) {
+  const auth = claims['https://api.openai.com/auth'];
+  return auth?.chatgpt_account_id === workspace ? accountPlan(auth.chatgpt_plan_type) : null;
+}
 
 function quotaSnapshot(payload) {
   if (!payload) return null;
@@ -33,7 +88,14 @@ function identity(bytes) {
     const claims = JSON.parse(Buffer.from(id_token.split('.')[1], 'base64url').toString('utf8'));
     const user = claims['https://api.openai.com/auth']?.chatgpt_user_id || claims.sub;
     const email = claims.email || claims['https://api.openai.com/profile']?.email;
-    return user && typeof email === 'string' && email.includes('@') ? { user, workspace: account_id, email } : null;
+    if (!user || typeof email !== 'string' || !email.includes('@')) return null;
+    let plan = planClaim(claims, account_id);
+    if (!plan) {
+      try {
+        plan = planClaim(JSON.parse(Buffer.from(access_token.split('.')[1], 'base64url').toString('utf8')), account_id);
+      } catch {}
+    }
+    return { user, workspace: account_id, email, plan };
   } catch {
     return null;
   }
@@ -100,7 +162,7 @@ function loginServer(executable, home) {
     try {
       const message = JSON.parse(line);
       if (message.method === 'account/login/completed') finish(message.params);
-      pending.get(message.id)?.(message.result);
+      pending.get(message.id)?.(message.result, message.error);
     } catch {}
   });
   return {
@@ -109,11 +171,14 @@ function loginServer(executable, home) {
     request(method, params) {
       return new Promise((resolve, reject) => {
         const requestId = ++id;
-        const consume = result => {
+        const consume = (result, error) => {
           clearTimeout(timeout);
           pending.delete(requestId);
-          if (result == null) reject(new Error('Login RPC failed'));
-          else resolve(result);
+          if (result != null) {
+            resolve(result);
+          } else {
+            reject(new Error(error?.message || 'Login RPC failed'));
+          }
         };
         const timeout = setTimeout(() => consume(null), 15000);
         pending.set(requestId, consume);
@@ -134,14 +199,19 @@ export function createAccountSwitcher({
   home = process.env.CODEX_HOME || join(homedir(), '.codex'),
   run = (action, input) => windows(script, action, input),
   openLogin = loginServer,
-  pause = delay
+  pause = delay,
+  now = Date.now
 }) {
   const store = join(root, 'accounts.json');
   const liveAuth = join(home, 'auth.json');
   const status = join(root, 'switch-status.json');
   let phase = '';
   let login = null;
-  let activeQuota = null;
+  let activeUsage = null;
+  let nextQuotaRefresh = 0;
+  let automaticRefresh = null;
+  let automaticController = null;
+  const savedPlanReads = new Map();
   const getAccounts = async () => JSON.parse(await read(store) || '{"accounts":[]}').accounts;
   const inspect = async () => JSON.parse(await run('inspect'));
 
@@ -154,14 +224,40 @@ export function createAccountSwitcher({
     }
   }
 
-  async function save(bytes, account, quota) {
+  async function save(bytes, account, usage, needsLogin = false) {
     const accounts = await getAccounts();
     const old = accounts.find(value => sameAccount(value, account));
     const encrypted = await run('protect', bytes.toString('base64'));
     if (!encrypted) throw new Error('Credential protection failed');
-    const next = { ...account, id: old?.id || randomUUID(), encrypted, quota: quota || old?.quota };
+    const next = {
+      ...account, id: old?.id || randomUUID(), encrypted,
+      quota: usage?.quota || old?.quota,
+      plan: usage?.plan || account.plan || accountPlan(old?.plan)
+    };
+    if (needsLogin) next.needsLogin = true;
     const entries = old ? accounts.map(value => value.id === old.id ? next : value) : [...accounts, next];
     await replace(store, JSON.stringify({ accounts: entries }));
+  }
+
+  async function rememberRejectedLogin(selected) {
+    const accounts = await getAccounts();
+    const current = accounts.find(account => account.id === selected.id);
+    if (!current || current.encrypted !== selected.encrypted || current.needsLogin) return;
+    current.needsLogin = true;
+    await replace(store, JSON.stringify({ accounts }));
+  }
+
+  async function savedPlan(account) {
+    const plan = accountPlan(account.plan);
+    if (plan) return plan;
+    const cached = savedPlanReads.get(account.id);
+    if (cached?.encrypted === account.encrypted) return cached.plan;
+    const lookup = run('unprotect', account.encrypted).then(value => {
+      const login = identity(Buffer.from(value, 'base64'));
+      return sameAccount(login, account) ? login.plan : null;
+    }).catch(() => null);
+    savedPlanReads.set(account.id, { encrypted: account.encrypted, plan: lookup });
+    return lookup;
   }
 
   async function model() {
@@ -169,79 +265,132 @@ export function createAccountSwitcher({
     const active = identity(bytes);
     const fileMode = await checkStorage().then(() => true, () => false);
     const accounts = await getAccounts();
-    const currentQuota = active ? await readCurrentQuota(active) || accounts.find(account => sameAccount(account, active))?.quota : null;
+    const currentUsage = active ? await readCurrentUsage(active) : null;
+    const savedActive = accounts.find(account => sameAccount(account, active));
+    const currentPlan = currentUsage?.plan || active?.plan || accountPlan(savedActive?.plan);
     return {
       phase, supported: fileMode && (!bytes || Boolean(active)), current: active?.email || '',
-      currentQuota: currentQuota || null,
-      accounts: accounts.map(account => ({
-        id: account.id, email: account.email, active: sameAccount(account, active), quota: account.quota || null
-      })),
+      currentQuota: currentUsage?.quota || savedActive?.quota || null,
+      currentPlan, refreshMinutes: quotaRefreshIntervalMs / 60000,
+      accounts: await Promise.all(accounts.map(async account => ({
+        id: account.id, email: account.email, active: sameAccount(account, active),
+        quota: account.quota || null, plan: sameAccount(account, active) ? currentPlan : await savedPlan(account),
+        needsLogin: account.needsLogin === true && !sameAccount(account, active)
+      }))),
       status: JSON.parse(await read(status) || 'null')
     };
   }
 
-  async function readCurrentQuota(account, refresh = false) {
-    const quota = quotaSnapshot(await getCurrentLimits(refresh).catch(() => null));
-    if (quota && (!sameAccount(activeQuota?.account, account) || quota.updatedAt >= activeQuota.quota.updatedAt)) {
-      activeQuota = { account, quota };
+  async function readCurrentUsage(account, refresh = false, signal) {
+    const payload = await interruptible(getCurrentLimits(refresh).catch(() => null), signal);
+    const usage = readUsage(payload, account);
+    if (usage && (!sameAccount(activeUsage?.account, account) || usage.updatedAt >= activeUsage.usage.updatedAt)) {
+      activeUsage = { account, usage };
     }
-    return sameAccount(activeQuota?.account, account) ? activeQuota.quota : null;
+    if (refresh) return usage;
+    return sameAccount(activeUsage?.account, account) ? activeUsage.usage : null;
   }
 
-  async function refreshQuota(id) {
+  async function refreshQuota(id, signal) {
     const activeBytes = await read(liveAuth);
     const active = identity(activeBytes);
     const accounts = await getAccounts();
     const selected = accounts.find(account => account.id === id);
     if (id === 'current' || sameAccount(selected, active)) {
       if (!active) throw new AccountError('目前沒有登入的 ChatGPT 帳號。');
-      const quota = quotaSnapshot(await getCurrentLimits(true).catch(() => null));
-      if (!quota) throw new AccountError('目前帳號的額度暫時讀不到。');
-      activeQuota = { account: active, quota };
+      const usage = await readCurrentUsage(active, true, signal);
+      if (!usage?.quota) throw new AccountError('目前帳號的額度暫時讀不到。');
       const latest = await read(liveAuth);
+      signal?.throwIfAborted();
       if (accounts.some(account => sameAccount(account, active)) && sameAccount(identity(latest), active)) {
-        await save(latest, active, quota);
+        await save(latest, active, usage);
       }
       return;
     }
     if (!selected) throw new AccountError('找不到這個已儲存的帳號。');
-    const { cli } = await inspect();
+    if (selected.needsLogin) throw new ReauthenticationRequired();
+    const { cli } = await interruptible(inspect(), signal);
     if (!cli) throw new AccountError('找不到 Codex 官方程式，暫時無法讀取額度。');
-    const bytes = Buffer.from(await run('unprotect', selected.encrypted), 'base64');
-    if (!sameAccount(identity(bytes), selected)) throw new AccountError('這個帳號需要重新登入。');
+    signal?.throwIfAborted();
+    const bytes = Buffer.from(await interruptible(run('unprotect', selected.encrypted), signal), 'base64');
+    signal?.throwIfAborted();
+    if (!sameAccount(identity(bytes), selected)) {
+      await rememberRejectedLogin(selected);
+      throw new ReauthenticationRequired();
+    }
 
     const stage = await mkdtemp(join(root, 'limits-'));
     const stageAuth = join(stage, 'auth.json');
-    let client, quota;
+    let client, usage, quotaError, closing;
+    const closeClient = () => closing ??= client?.close();
+    const cancelClient = () => { closeClient()?.catch(() => {}); };
     try {
       await writeFile(join(stage, 'config.toml'), 'cli_auth_credentials_store = "file"\n');
       await writeFile(stageAuth, bytes, { mode: 0o600 });
+      signal?.throwIfAborted();
       client = openLogin(cli, stage);
+      signal?.addEventListener('abort', cancelClient, { once: true });
       await client.request('initialize', { clientInfo: { name: 'codex-glass-themes', version: '1.0' } });
+      signal?.throwIfAborted();
       client.initialized();
       const result = await client.request('account/rateLimits/read');
-      if (!result.accountId || result.accountId === selected.workspace) quota = quotaSnapshot(result);
-    } catch {
+      usage = readUsage(result, selected);
+    } catch (error) {
+      if (!signal?.aborted && /\b(?:401|unauthorized|invalid_grant|refresh_token_(?:reused|invalidated|expired|revoked))\b/i.test(error.message)) {
+        quotaError = new ReauthenticationRequired();
+      }
       // Keep any rotated credentials from the isolated profile even if the usage read fails.
     } finally {
+      signal?.removeEventListener('abort', cancelClient);
       try {
-        await client?.close();
+        await closeClient();
         const latest = await read(stageAuth);
-        if (sameAccount(identity(latest), selected) && !sameAccount(identity(await read(liveAuth)), selected)
-            && (quota || !latest.equals(bytes))) {
-          await save(latest, selected, quota);
+        const refreshed = identity(latest);
+        if (!sameAccount(identity(await read(liveAuth)), selected)) {
+          const rejected = quotaError instanceof ReauthenticationRequired;
+          if (sameAccount(refreshed, selected) && (usage || !latest.equals(bytes))) {
+            await save(latest, refreshed, usage, rejected);
+          } else if (rejected) {
+            await rememberRejectedLogin(selected);
+          }
         }
       } finally {
         await rm(stage, { recursive: true, force: true });
       }
     }
-    if (!quota) throw new AccountError('這個帳號的額度暫時讀不到，已保留上次數字。');
+    signal?.throwIfAborted();
+    if (!usage?.quota) throw quotaError || new AccountError('這個帳號的額度暫時讀不到，已保留上次數字。');
   }
 
-  async function signIn() {
+  async function refreshAllQuotas(onProgress, signal) {
+    const active = identity(await read(liveAuth));
+    const accounts = await getAccounts();
+    const ids = accounts.filter(account => !sameAccount(account, active)).map(account => account.id);
+    if (active) ids.unshift('current');
+    if (!ids.length) throw new AccountError('目前沒有可更新的帳號。');
+    const failures = [];
+    let needsLogin = 0;
+    onProgress({ completed: 0, total: ids.length });
+    for (const [index, id] of ids.entries()) {
+      signal?.throwIfAborted();
+      try {
+        await refreshQuota(id, signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof ReauthenticationRequired) needsLogin++;
+        else failures.push({ id, message: error instanceof AccountError ? error.message : '額度暫時讀不到。' });
+      }
+      onProgress({ completed: index + 1, total: ids.length });
+    }
+    return { total: ids.length, needsLogin, failures };
+  }
+
+  async function signIn(id) {
     const operation = login;
     let stage, client, timeout;
     try {
+      const expected = id && (await getAccounts()).find(account => account.id === id);
+      if (id && !expected) throw new AccountError('找不到要重新登入的帳號。');
       const { cli } = await inspect();
       if (operation.canceled) return;
       if (!cli) throw new AccountError('找不到 Codex 官方登入程式。');
@@ -272,7 +421,11 @@ export function createAccountSwitcher({
       const bytes = await read(join(stage, 'auth.json'));
       const account = identity(bytes);
       if (!account) throw new AccountError('登入已完成，但沒有找到可儲存的 ChatGPT 帳號。');
+      if (expected && !sameAccount(expected, account)) {
+        throw new AccountError('登入的帳號或工作區與這張卡不同，請改用這張卡的登入。');
+      }
       await save(bytes, account);
+      nextQuotaRefresh = 0;
     } catch (error) {
       if (!operation.canceled) throw error;
     } finally {
@@ -309,6 +462,7 @@ export function createAccountSwitcher({
   async function switchTo(id) {
     const account = (await getAccounts()).find(value => value.id === id);
     if (!account) throw new AccountError('找不到這個已儲存的帳號。');
+    if (account.needsLogin) throw new ReauthenticationRequired();
     const target = await getTarget();
     const { mains } = await inspect();
     if (!target || mains.length !== 1 || mains[0] !== target) {
@@ -321,7 +475,8 @@ export function createAccountSwitcher({
     const incoming = Buffer.from(await run('unprotect', account.encrypted), 'base64');
     if (!sameAccount(identity(incoming), account)) throw new AccountError('登入資料無法使用，請重新加入這個帳號。');
 
-    await save(original, current, await readCurrentQuota(current));
+    const currentUsage = await readCurrentUsage(current);
+    await save(original, current, currentUsage);
     await replace(status, JSON.stringify('等待 Codex 結束後切換帳號。'));
     let changed = false;
     try {
@@ -335,7 +490,7 @@ export function createAccountSwitcher({
         if (!sameAccount(identity(original), current)) {
           throw new AccountError('登入狀態已由其他程式更新，這次保留目前的帳號。');
         }
-        await save(original, current);
+        await save(original, identity(original), currentUsage);
         if (!await desktopStopped()) throw new AccountError('Codex 桌面版已經重開，這次保留目前的帳號。');
         changed = await commitAuth(original, incoming);
         if (changed) break;
@@ -370,7 +525,7 @@ export function createAccountSwitcher({
       : '登入資料已更新，請確認 Codex 的登入狀態。'));
   }
 
-  async function handle(action, id) {
+  async function handle(action, id, onProgress, signal) {
     if (action === 'list') return model();
     if (action === 'cancel') {
       const pending = login;
@@ -382,9 +537,10 @@ export function createAccountSwitcher({
       return model();
     }
     if (phase) throw new AccountError('已有帳號操作正在進行。');
-    if (!['save', 'add', 'switch', 'quota'].includes(action)) throw new AccountError('無法辨識這項帳號操作。');
+    if (!['save', 'add', 'switch', 'quota', 'quota-all'].includes(action)) throw new AccountError('無法辨識這項帳號操作。');
     phase = action;
     if (action === 'add') login = { client: null, id: null, canceled: false };
+    let quotaBatch;
     try {
       await mkdir(root, { recursive: true });
       await checkStorage();
@@ -392,11 +548,14 @@ export function createAccountSwitcher({
         const bytes = await read(liveAuth);
         const active = identity(bytes);
         if (!active) throw new AccountError('目前沒有可儲存的 ChatGPT 帳號。');
-        await save(bytes, active, await readCurrentQuota(active));
+        await save(bytes, active, await readCurrentUsage(active));
+      } else if (action === 'quota-all') {
+        nextQuotaRefresh = now() + quotaRefreshIntervalMs;
+        quotaBatch = await refreshAllQuotas(onProgress, signal);
       } else if (action === 'quota') {
         await refreshQuota(id);
       } else if (action === 'add') {
-        await signIn();
+        await signIn(id);
       } else {
         await switchTo(id);
       }
@@ -404,13 +563,31 @@ export function createAccountSwitcher({
       login = null;
       phase = '';
     }
-    return model();
+    const view = await interruptible(model(), signal);
+    return quotaBatch ? { ...view, quotaBatch } : view;
   }
 
   return {
-    async request(action, id) {
-      try { return await handle(action, id); }
-      catch (error) { return { error: error instanceof AccountError ? error.message : '帳號操作未完成，請稍後再試。' }; }
+    refreshIfDue() {
+      if (phase || automaticRefresh || now() < nextQuotaRefresh) return null;
+      nextQuotaRefresh = now() + quotaRefreshIntervalMs;
+      automaticController = new AbortController();
+      automaticRefresh = handle('quota-all', undefined, () => {}, automaticController.signal)
+        .catch(() => null)
+        .finally(() => { automaticRefresh = null; automaticController = null; });
+      return automaticRefresh;
+    },
+    async request(action, id, onProgress = () => {}) {
+      if (automaticRefresh && action !== 'list' && action !== 'cancel') {
+        automaticController.abort();
+        await automaticRefresh;
+      }
+      try { return await handle(action, id, onProgress); }
+      catch (error) {
+        const message = error instanceof AccountError ? error.message : '帳號操作未完成，請稍後再試。';
+        if (action === 'quota') return { ...await model().catch(() => null), error: message };
+        return { error: message };
+      }
     }
   };
 }

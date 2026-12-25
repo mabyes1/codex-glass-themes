@@ -27,6 +27,10 @@ export function createGlassAppearance(prefs, imageURL = '') {
   const secondary = light ? '#424953' : '#e1e4e9';
   const muted = light ? '#525b66' : '#bcc2cc';
   const accent = color ? mix(left, right, .42) : [191, 205, 221];
+  const floatTint = aquarium ? [27, 75, 98] : cosmos ? [69, 49, 112] : color ? tint : image ? [35, 43, 57] : [26, 32, 40];
+  const floatSurface = mix(floatTint, light ? [255, 255, 255] : [10, 15, 24], light ? .66 : .48);
+  const floatLight = aquarium ? [117, 212, 232] : cosmos ? [187, 160, 245] : color ? accent : [191, 205, 221];
+  const floatAccent = mix(floatLight, light ? [20, 26, 38] : [247, 250, 255], light ? .68 : .38);
   const link = light ? '#225fa9' : '#9ecbff';
   const stroke = light ? 'rgba(28,35,44,.13)' : 'rgba(255,255,255,.12)';
   const gleam = light ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.18)';
@@ -69,6 +73,10 @@ export function createGlassAppearance(prefs, imageURL = '') {
       '--kg-warning': light ? '#95501c' : '#ffbd87',
       '--kg-focus': color ? solid(accentInk) : '#abd1fc',
       '--kg-accent-wash': alpha(accent, light ? .14 : .12),
+      '--kg-float': solid(floatSurface),
+      '--kg-float-card': alpha(light ? [255, 255, 255] : floatLight, light ? .44 : .075),
+      '--kg-float-shine': alpha(floatLight, light ? .32 : .21),
+      '--kg-float-accent': solid(floatAccent),
       '--kg-scheme': light ? 'light' : 'dark'
     }
   };

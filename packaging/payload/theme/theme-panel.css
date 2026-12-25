@@ -1,20 +1,30 @@
 :host {
   font:13px/1.55 "Segoe UI","Microsoft JhengHei",sans-serif;
-  color:var(--kg-primary,#f7f8fa);color-scheme:var(--kg-scheme,dark);text-shadow:none;
+  color:var(--kg-primary,CanvasText);color-scheme:var(--kg-scheme,light dark);text-shadow:none;
+  --glass-float:var(--kg-float,Canvas);
+  --glass-card:var(--kg-float-card,light-dark(#18202908,#ffffff0a));
+  --glass-shine:var(--kg-float-shine,light-dark(#ffffff48,#ffffff12));
+  --glass-accent:var(--kg-float-accent,var(--kg-focus,light-dark(#225fa9,#abd1fc)));
+  --glass-toolbar:color-mix(in srgb,var(--glass-float) 92%,transparent);
+  --glass-toolbar-hover:color-mix(in srgb,var(--glass-float) 80%,var(--glass-accent));
   --panel-line:var(--kg-stroke,#ffffff20);--panel-quiet:var(--kg-muted,#bcc2cc);
 }
+:host-context(html[data-theme="light"]) {color-scheme:var(--kg-scheme,light)}
+:host-context(html[data-theme="dark"]) {color-scheme:var(--kg-scheme,dark)}
 * {box-sizing:border-box}
 button,input {font:inherit}
 button {cursor:pointer;color:inherit}
 [hidden] {display:none!important}
 button:disabled {cursor:default;opacity:.5}
+#glass-toolbar {display:flex;align-items:center;gap:6px}
+#glass-toolbar > [data-glass-accounts] {display:flex}
 #toggle {
-  display:flex;align-items:center;gap:7px;height:28px;padding:0 10px;
-  border:1px solid var(--panel-line);border-radius:9px;
-  background:var(--kg-menu,#242629);box-shadow:inset 0 1px 0 var(--kg-gleam,#ffffff20);
-  font-size:12px;-webkit-app-region:no-drag;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;
+  border:1px solid var(--panel-line);border-radius:8px;
+  background:var(--glass-toolbar);box-shadow:inset 0 1px 0 var(--kg-gleam,#ffffff20);
+  font-size:12px;line-height:1;white-space:nowrap;-webkit-app-region:no-drag;
 }
-#toggle:hover,#toggle[aria-expanded=true] {background:var(--kg-selected,#ffffff20)}
+#toggle:hover,#toggle[aria-expanded=true] {background:var(--glass-toolbar-hover)}
 #toggle-dot {width:12px;height:12px;border-radius:4px;border:1px solid var(--panel-line);background:linear-gradient(135deg,#77bbc6,#b098d4)}
 #panel {
   position:fixed;right:160px;top:46px;width:420px;max-width:calc(100vw - 24px);
@@ -27,14 +37,18 @@ button:disabled {cursor:default;opacity:.5}
 .eyebrow {font-size:10px;letter-spacing:1.8px;font-weight:600;color:var(--panel-quiet)}
 h1 {font-size:20px;letter-spacing:.3px;line-height:1.4;margin:5px 0 3px;font-weight:600}
 .subtitle {color:var(--panel-quiet);font-size:12px;margin:0}
-#close {display:grid;place-items:center;border:1px solid var(--panel-line);background:transparent;border-radius:9px;width:28px;height:28px;font-size:19px;line-height:1}
+#close {display:grid;place-items:center;border:1px solid transparent;background:transparent;border-radius:8px;width:28px;height:28px;padding:0;flex:none}
+.close-mark {position:relative;display:block;width:14px;height:14px;color:inherit;pointer-events:none}
+.close-mark::before,.close-mark::after {content:"";position:absolute;left:50%;top:50%;width:12px;height:1.5px;border-radius:1px;background:currentColor;transform:translate(-50%,-50%) rotate(45deg)}
+.close-mark::after {transform:translate(-50%,-50%) rotate(-45deg)}
 .panel-body {overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 18px;scrollbar-width:thin;scrollbar-color:var(--panel-line) transparent}
 .choices,.reading-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--kg-soft,#ffffff06);border:1px solid var(--panel-line);border-radius:12px}
 .choices {grid-template-columns:repeat(5,minmax(0,1fr))}
 .choice,.reading-options button {display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:8px;padding:7px 5px;background:transparent;font-size:12px}
+.choice {gap:4px;min-width:0;padding-inline:4px;white-space:nowrap}
 .choice[aria-pressed=true],.reading-options button[aria-pressed=true] {background:var(--kg-selected,#ffffff20);border-color:var(--panel-line);box-shadow:0 2px 6px #0001}
 .choice:hover,.reading-options button:hover {background:var(--kg-hover,#ffffff14)}
-.swatch {width:16px;height:16px;border-radius:5px;flex:none;border:1px solid #ffffff40}
+.swatch {width:13px;height:13px;border-radius:4px;flex:none;border:1px solid #ffffff40}
 #swatch-clear {background:linear-gradient(135deg,#ffffff45,#ffffff08),repeating-conic-gradient(#555 0% 25%,#747474 0% 50%) 0 0/8px 8px}
 #swatch-color {background:linear-gradient(135deg,#6aabb3,#a283cc)}
 #swatch-image {background:linear-gradient(155deg,#a6b7bf 45%,#6f8b78 46%,#304541);background-size:cover;background-position:center}
@@ -104,7 +118,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible {outline:2px soli
 @media(prefers-reduced-motion:reduce) {#panel {animation:none}.preset {transition:none}}
 
 /* Match the native floating menus. */
-#panel {background:color-mix(in srgb,var(--kg-menu,#242629) 72%,transparent);backdrop-filter:blur(24px) saturate(135%);-webkit-backdrop-filter:blur(24px) saturate(135%);}
+#panel {background:linear-gradient(145deg,var(--glass-shine),transparent 55%),color-mix(in srgb,var(--glass-float) 80%,transparent);backdrop-filter:blur(24px) saturate(135%);-webkit-backdrop-filter:blur(24px) saturate(135%);}
 
 .food-tasting {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
 .food-tasting button {display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--panel-line);border-radius:9px;padding:9px 10px;background:var(--kg-soft,#ffffff06);font-size:12px}
@@ -114,3 +128,83 @@ button:focus-visible,input:focus-visible,summary:focus-visible {outline:2px soli
 .food-tasting [data-food-tier="terra"] {border-color:#bc956870}
 .food-tasting [data-food-tier="luna"] {border-color:#a3c86870}
 .food-tasting button span {font-size:16px}
+
+/* Match the matte surfaces in the app renderer. */
+:host-context(html[data-ken-glass]) {
+  & :is(button,#toggle,#close,#done,#original):not(.preset,.ocean-scene) {
+    border-radius:8px;
+    color:inherit;
+    background:var(--kg-frost-film),var(--kg-frost-control);
+    border:1px solid var(--kg-frost-border);
+    box-shadow:var(--kg-frost-control-shadow);
+  }
+  & :is(.preset,.ocean-scene,#image-control,#aquarium-control,#cosmos-control,details) {
+    background:var(--kg-frost-film),var(--kg-frost-card);
+    box-shadow:var(--kg-frost-control-shadow);
+  }
+  & #panel {
+    background:var(--kg-frost-film),var(--kg-frost-float);
+    backdrop-filter:var(--kg-frost-blur);
+    box-shadow:var(--kg-frost-card-shadow),0 16px 40px var(--kg-shadow);
+  }
+  & .panel-footer {
+    background:transparent;
+  }
+  & #original {
+    padding-inline:10px;
+  }
+  & :is(button,#toggle,#close,#done,#original):hover:not(:disabled) {
+    background-color:var(--kg-frost-hover);
+  }
+  & :is(#done,button[aria-pressed=true],button[aria-expanded=true]):not(.preset,.ocean-scene) {
+    background-color:var(--kg-frost-selected);
+    border-color:var(--kg-frost-selected-border);
+  }
+  & :is(.preset,.ocean-scene):is(:hover,[aria-pressed=true]) {
+    border-color:var(--kg-frost-selected-border);
+  }
+  & :is(button,#toggle,#close,#done,#original):active:not(:disabled) {
+    box-shadow:var(--kg-frost-pressed-shadow);
+  }
+  & button:focus-visible {
+    outline-offset:1px;
+  }
+  @media(max-width:420px) {
+    & .panel-body {
+      padding-bottom:24px;
+      scroll-padding-bottom:24px;
+      mask-image:linear-gradient(#000 calc(100% - 14px),transparent);
+    }
+  }
+}
+
+@media(max-width:420px) {
+  .choice {gap:3px;padding-inline:1px;font-size:11px}
+  .swatch {width:10px;height:10px;border-radius:3px}
+  .preset-preview {height:48px}
+}
+@media(max-width:350px) {
+  .choice {flex-direction:column}
+}
+
+/* Scene selectors use the same local artwork as the sky, with no extra fetch. */
+.skies {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.skies [data-sky] {overflow:hidden;padding:0 0 7px;font-size:12px}
+.skies [data-sky] span {display:block;height:65px;margin-bottom:6px;background:radial-gradient(ellipse at 70% 25%,#344b6e,#080c20 76%) center/cover no-repeat}
+.skies [data-sky=orbit] span {background-color:#060e22;background-size:contain}
+:host-context(html[data-ken-glass]) .skies button[data-sky][aria-pressed=true] {border-color:var(--kg-focus);box-shadow:0 0 12px #7bbaff24}
+#cosmos-preview {margin-top:11px}
+#cosmos-preview:disabled {opacity:.52}
+@media(prefers-reduced-motion:no-preference) {
+  .skies span {transition:transform 360ms cubic-bezier(.16,1,.3,1)}
+  .skies button:hover span {transform:scale(1.055)}
+}
+
+.meteor-samples {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.meteor-samples button {display:grid;justify-items:center;gap:5px;padding:9px 1px 6px;font-size:12px}
+.meteor-samples [data-meteor-tier=astra] {--tail:#ffb438;--length:89%}
+.meteor-samples [data-meteor-tier=sol] {--tail:#58bbff;--length:73%}
+.meteor-samples [data-meteor-tier=terra] {--tail:#4becc2;--length:57%}
+.meteor-samples [data-meteor-tier=luna] {--tail:#ce99ff;--length:42%}
+.meteor-samples button::before {content:"";width:var(--length);height:10px;transform:rotate(-8deg);background:radial-gradient(circle at 5px 50%,white 1px,var(--tail) 2px,transparent 5px),linear-gradient(90deg,var(--tail),transparent) 5px center/calc(100% - 5px) 2px no-repeat}
+.meteor-samples button:disabled {opacity:.5}

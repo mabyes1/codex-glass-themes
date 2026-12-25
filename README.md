@@ -2,9 +2,26 @@
 
 **Soft glass. Your colors. A whole ocean of ideas.**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [Download v2.1.0 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe) · [Build from source](packaging/README.md)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [Download v7.0.1 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe) · [Build from source](packaging/README.md)
 
 Make the Windows Codex app feel like your workspace. Choose clear glass, a favorite image, a quiet aquarium, or the Milky Way. Keep text readable, save your preferences, and launch Codex from its usual icon.
+
+## v7.0.1 · Astra Companion, silver shoals and planetary rings
+
+[![Astra in the offline playground with simulated activity](docs/images/astra-preview.png)](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Astra-Companion.mp4)
+
+[Watch the 27-second demo](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Astra-Companion.mp4) · [Download the Astra playground](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Astra-Playground.html) · [Download the aquarium](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Silver-Shoal.html)
+
+Pet Astra above the composer or drag and release her. She jumps when a command succeeds and flips her laptop after repeated failures. A slider beside the model picker lets you change reasoning effort by dragging, clicking, scrolling or using arrow keys. The choices follow your model. The native picker stays available in narrow windows.
+
+![Blue fish and a whale shark in front of a silver shoal](docs/images/silver-shoal.jpg)
+
+- **Aquarium** now features blue schools with occasional colorful reef fish. A separate school of 544 silver sardines gathers, spirals and stretches into a ribbon. Toggle it independently of the fish count.
+- **Cosmos** adds a ringed planet, orbiting moons and meteor showers driven by local token usage. Previews leave your totals unchanged.
+- **Window switching** keeps the last frame visible while the app resumes. Aquarium animation slows to 6 FPS when unfocused and stops when hidden.
+- **Updates and data** have separate controls for Astra, the slider and automatic updates. The companion receives action categories and usage metadata from local sessions. By default, the helper checks GitHub Releases at startup and every six hours. It verifies the renderer package against the release manifest’s SHA-256 and attempts a rollback if mounting fails. This covers UI scripts, styles and character artwork. Scene engines, account features and Windows helpers ship with full installers.
+
+Both HTML demos run offline without changing Codex. To upgrade from v2.x, uninstall the old theme first, then run the new EXE.
 
 ![Codex running the deep-sea aquarium, with a demo document and the real theme controls](docs/images/aquarium.png)
 
@@ -45,7 +62,7 @@ The recording uses an isolated test scene and manual food, without conversations
 | **Colors** | Six palettes, from warm cream and matcha to deep blue and lilac, plus three editable colors. |
 | **Image** | Your own PNG, JPEG, WebP, or AVIF wallpaper, stored locally; up to 12 MB per image. |
 | **Aquarium** | Four deep-sea scenes, sixteen fish species, 14–90 swimming slots, bubbles, and a pause switch. |
-| **Cosmos** | A generated Milky Way with twinkling stars, drifting dust, and occasional comets. |
+| **Cosmos** | A ringed planet or the Milky Way, with usage-driven meteor showers. |
 
 ### Warm mornings or late-night galaxies
 
@@ -57,7 +74,7 @@ The recording uses an isolated test scene and manual food, without conversations
 
 *Cosmos has its own night-strength and pause settings. Conversation content is hidden in these two controls screenshots for privacy; the background and panel are captured from the running app. [Screenshot notes](docs/images/README.md).*
 
-Animations pause when you switch away, hide the window, pause them manually, or enable reduced motion. Aquarium rendering is capped at 24 FPS; Cosmos at 18 FPS. The aquarium is a fantasy scene mixing freshwater and marine animals. Its environment and fish artwork are AI-generated; the [art prompts](docs/art/) are included.
+Animations pause when you change modes, hide the window, pause them manually, or enable reduced motion. Aquarium rendering is capped at 24 FPS; Cosmos at 18 FPS. The aquarium is a fantasy scene mixing freshwater and marine animals. Its environment and fish artwork are AI-generated; the [art prompts](docs/art/) are included.
 
 ## Get started
 
@@ -65,12 +82,12 @@ You need the official **Windows x64 Codex package, `OpenAI.Codex`**, installed f
 
 | Version | Windows support |
 | --- | --- |
-| **v2.1.0 / latest source** | Windows 10 22H2 / Windows 11, build 19045+. Builds below 22621 use an opaque renderer with simulated glass. |
+| **v7.0.1 / latest source** | Windows 10 22H2 / Windows 11, build 19045+. Builds below 22621 use an opaque renderer with simulated glass. |
 | **Older v1.2.0 installer** | Windows 11 x64, build 22621+. This older installer does not contain the Windows 10 fallback. |
 
 Windows 11 build 22621+ uses native background effects. On older supported builds, the compatibility mode softens the theme inside the window; it does not blur the desktop. ARM64 is not supported by this installer.
 
-1. [Download the v2.1.0 installer](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe), or [build from source](packaging/README.md).
+1. [Download the v7.0.1 installer](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe), or [build from source](packaging/README.md).
 2. Run the installer under your normal Windows account. Click **「安裝並啟用」** — Install and enable. The default folder is `%USERPROFILE%\CodexGlass`.
 3. If Codex was already running during installation, finish your work and **fully quit it once**, then reopen it from its usual Start menu or taskbar icon.
 4. Click **「佈景」** — Theme — near the top of the window. Choose a mode and make it yours.

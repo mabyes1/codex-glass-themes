@@ -20,10 +20,17 @@ internal static class NativeBackdropWatch {
     private static long handle;
     private static int expected = -1, lastUnexpected = -1;
     private static long checks, notifications;
+    private static readonly System.Windows.Forms.Timer settle = new System.Windows.Forms.Timer { Interval = 110 };
+
+    // Electron may reset the material several times while DWM changes the active
+    // window. Consolidate the events without starving the check during a resize.
+    private static void ScheduleCheck() {
+        if (expected >= 0 && !settle.Enabled) settle.Start();
+    }
 
     private static void OnWindowEvent(IntPtr hook, uint kind, IntPtr window, int obj, int child, uint thread, uint time) {
         // Ignore accessibility events from individual controls and other windows.
-        if (window.ToInt64() == handle && obj == 0 && child == 0) Check();
+        if (window.ToInt64() == handle && obj == 0 && child == 0) ScheduleCheck();
     }
 
     private static void Check() {
@@ -68,8 +75,8 @@ internal static class NativeBackdropWatch {
 
     private static void Command(string line) {
         if (line == "STOP") { Application.ExitThread(); return; }
-        if (line == "OFF") { expected = -1; lastUnexpected = -1; return; }
-        if (line == "CHECK") { Check(); return; }
+        if (line == "OFF") { settle.Stop(); expected = -1; lastUnexpected = -1; return; }
+        if (line == "CHECK") { ScheduleCheck(); return; }
         if (line == "STATS") {
             Console.WriteLine("STATS " + checks + " " + notifications);
             Console.Out.Flush();
@@ -82,6 +89,7 @@ internal static class NativeBackdropWatch {
             long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out nextHandle) &&
             int.TryParse(parts[2], out nextExpected) && (nextExpected == 1 || nextExpected == 3)) {
             if (handle != nextHandle) Hook(nextHandle);
+            settle.Stop();
             expected = nextExpected;
             lastUnexpected = -1;
             Check();
@@ -90,6 +98,7 @@ internal static class NativeBackdropWatch {
 
     [STAThread] private static void Main() {
         dispatcher = new Control();
+        settle.Tick += (sender, args) => { settle.Stop(); Check(); };
         IntPtr dispatcherHandle = dispatcher.Handle;
         GCHandle keepCallback = GCHandle.Alloc(callback);
         Thread input = new Thread(() => {
@@ -106,6 +115,6 @@ internal static class NativeBackdropWatch {
         input.IsBackground = true;
         input.Start();
         try { Application.Run(); }
-        finally { expected = -1; Unhook(); keepCallback.Free(); dispatcher.Dispose(); }
+        finally { expected = -1; settle.Dispose(); Unhook(); keepCallback.Free(); dispatcher.Dispose(); }
     }
 }

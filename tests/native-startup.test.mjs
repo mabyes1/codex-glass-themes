@@ -7,10 +7,10 @@ import vm from 'node:vm';
 // No Codex process, PowerShell, DWM, or wall-clock sleeps are used here.
 const source=await readFile(new URL('../packaging/payload/theme/theme-host.mjs',import.meta.url),'utf8');
 const handlers=source.slice(source.indexOf('function onNative('),source.indexOf('function backdropRepaired('))+
-  source.slice(source.indexOf('async function checkBackdrop('),source.indexOf('const accountWorld='));
+  source.slice(source.indexOf('async function checkBackdrop('),source.indexOf('function requestDesktopQuit('));
 function fixture({permanent=false}={}){
   const timers=new Map(),calls=[],renderer=[],watched=[];let nextId=0,ready=false;
-  const scope=vm.createContext({console:{error(){}},
+  const scope=vm.createContext({console:{error(){}},compatibility:false,
     setTimeout:(fn,delay)=>{timers.set(++nextId,{fn,delay});return nextId;},clearTimeout:id=>timers.delete(id),
     native:async mode=>{calls.push(mode);if(mode==='background'&&!ready)throw Error(permanent?'Windows rejected the requested material':'Codex main window was not found.');return {handle:42};},
     call:async(method,params)=>{if(method==='Runtime.evaluate')renderer.push(params.expression);},

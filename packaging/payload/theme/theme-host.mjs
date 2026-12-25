@@ -11,6 +11,8 @@ import {createCosmosLayer} from './cosmos.mjs';
 import {startBackdropWatch} from './native-watch.mjs';
 import {getWindowsAppearancePolicy} from './windows-compat.mjs';
 import {release,homedir} from 'node:os';
+import {createCompanion} from './companion.mjs';
+import {createUpdates} from './theme-update.mjs';
 import {createTokenFeed} from './token-feed.mjs';
 import {acquireHostLease} from './host-lease.mjs';
 import {probeThemeStartup,showThemeLoading} from './startup-gate.mjs';
@@ -25,11 +27,14 @@ const stopFile=join(runtime,'stop'),pidFile=join(runtime,'host.pid');
 const cdpHint=process.env.CODEX_THEME_CDP_HINT;
 await unlink(stopFile).catch(()=>{});
 const tokenFeed=createTokenFeed(join(process.env.CODEX_HOME||join(homedir(),'.codex'),'sessions'),{cursorPath:join(runtime,'token-cursors.json')});
+const updates=createUpdates(runtime);
+await updates.init();
+let renderer=updates.active.renderer,updating=false,autoUpdate=true,nextCheck=0;
 let source=null,startupTiming=null,assetQueue=Promise.resolve(),assetEpoch=0;
-const assetFiles=new Set([...aquariumBackdrops.map(scene=>scene.file),'fish-atlas.png','fish-atlas-reef.png','fish-atlas-exotic.png','milky-way.png']);
+const assetFiles=new Set([...aquariumBackdrops.map(scene=>scene.file),'fish-atlas.png','fish-atlas-reef.png','fish-atlas-exotic.png','milky-way.png','orbit.png','orbit-material.png','scene-strip.png','astra.png']);
 async function publishAsset(name,contextId,isCurrent=()=>true){
  const assetStart=performance.now();
- const data=await readFile(join(dir,'assets',name));
+ const data=name==='astra.png' && renderer ? Buffer.from(renderer.astra,'base64') : await readFile(join(dir,'assets',name));
  const evaluate=(expression,returnByValue=false)=>{
   if(!isCurrent())throw Error('Theme renderer changed during asset upload');
   return call('Runtime.evaluate',{expression,contextId,returnByValue});
@@ -48,7 +53,7 @@ async function publishAsset(name,contextId,isCurrent=()=>true){
 }
 async function prepareTheme(){
 if(source)return;
-const [css,panelCss,panel]=await Promise.all(['glass.css','theme-panel.css','theme-panel.js'].map(name=>readFile(join(dir,name),'utf8')));
+const [css,panelCss,panel]=renderer?[renderer.css,renderer.panelCss,renderer.panel]:await Promise.all(['glass.css','theme-panel.css','theme-panel.js'].map(name=>readFile(join(dir,name),'utf8')));
 source=`window.__kenGlassWin10Compat=${compatibility};\n`+panel
  .replace('CSS_PLACEHOLDER',()=>JSON.stringify(css))
  .replace('APPEARANCE_PLACEHOLDER',()=>createGlassAppearance.toString())
@@ -59,6 +64,7 @@ source=`window.__kenGlassWin10Compat=${compatibility};\n`+panel
  .replace('FISH_ATLAS_PLACEHOLDER','""')
  .replace('REEF_ATLAS_PLACEHOLDER','""')
  .replace('EXOTIC_ATLAS_PLACEHOLDER','""')
+ .replace('COMPANION_PLACEHOLDER',()=>renderer?.companion||createCompanion.toString())
  .replace('COSMOS_PLACEHOLDER',()=>createCosmosLayer.toString())
  .replace('GALAXY_IMAGE_PLACEHOLDER','""');
 }
@@ -157,6 +163,33 @@ async function checkBackdrop(payload){
   else backdropWatch?.check();
  }
 }
+function requestDesktopQuit() {
+ const bridge = window.electronBridge;
+ if (typeof bridge?.sendMessageFromView !== 'function') return false;
+
+ const {port1, port2} = new MessageChannel();
+ function legacyQuit() {
+  port1.close();
+  Promise.resolve(bridge.sendMessageFromView({type: 'quit-app'})).catch(() => {});
+ }
+ const fallback = setTimeout(legacyQuit, 2500);
+ port1.onmessage = ({data}) => {
+  if (!Array.isArray(data)) return;
+  const [message, id] = data;
+  // This port has no renderer services and must not replace the active app view.
+  if (message === 'pull') port1.postMessage(['resolve', id, null]);
+  if (id !== 1 || (message !== 'resolve' && message !== 'reject')) return;
+  clearTimeout(fallback);
+  if (message === 'reject') legacyQuit();
+  else port1.close();
+ };
+ // Recent Codex builds expose Quit on the desktop application host.
+ window.postMessage({type: 'connect-app-host', port: port2}, window.location.origin, [port2]);
+ port1.postMessage(['push', ['pipeline', 0, ['services', 'desktopApplication', 'quit'], [{relaunch: false}]]]);
+ port1.postMessage(['pull', 1]);
+ return true;
+}
+
 const accountWorld='CodexGlassAccounts';
 let accountContext=null, accountAttempted=false;
 const accountSwitcher=process.platform==='win32'&&process.env.LOCALAPPDATA&&cdpHint
@@ -169,7 +202,7 @@ const accountSwitcher=process.platform==='win32'&&process.env.LOCALAPPDATA&&cdpH
    return result.result?.value;
   },
   quit:async()=>{
-   const result=await call('Runtime.evaluate',{expression:'(()=>{const api=window.electronBridge;if(typeof api?.sendMessageFromView!=="function")return false;setTimeout(()=>Promise.resolve(api.sendMessageFromView({type:"quit-app"})).catch(()=>{}),0);return true})()',returnByValue:true});
+   const result=await call('Runtime.evaluate',{expression:`(${requestDesktopQuit})()`,returnByValue:true});
    if(result.result?.value!==true)throw Error('Native quit is unavailable');
   }
  }):null;
@@ -186,11 +219,62 @@ async function mountAccountPanel(){
 async function handleAccounts({payload,executionContextId}){
  if(!accountSwitcher||executionContextId!==accountContext||payload.length>1000)return;
  let message;try{message=JSON.parse(payload)}catch{return}
- if(!message||!Number.isSafeInteger(message.request)||!['list','save','add','cancel','switch','quota'].includes(message.action))return;
+ if(!message||!Number.isSafeInteger(message.request)||!['list','save','add','cancel','switch','quota','quota-all'].includes(message.action))return;
  const connection=socket;
- const data=await accountSwitcher.request(message.action,message.id);
- if(connection!==socket||accountContext!==executionContextId||socket.readyState!==1)return;
- await call('Runtime.evaluate',{contextId:executionContextId,expression:'window.__kenAccountPanel?.receive('+JSON.stringify(message.action)+','+JSON.stringify(data)+')'});
+ const sendToPanel=expression=>{
+  if(connection!==socket||accountContext!==executionContextId||socket.readyState!==1)return;
+  return call('Runtime.evaluate',{contextId:executionContextId,expression});
+ };
+ const data=await accountSwitcher.request(message.action,message.id,progress=>{
+  sendToPanel('window.__kenAccountPanel?.showQuotaProgress('+JSON.stringify(progress)+')')?.catch(()=>{});
+ });
+ await sendToPanel('window.__kenAccountPanel?.receive('+JSON.stringify(message.action)+','+JSON.stringify(data)+')');
+}
+function refreshAccountQuotas(){
+ if(!accountContext)return;
+ const connection=socket, contextId=accountContext;
+ accountSwitcher.refreshIfDue()?.then(data=>{
+  if(!data)return;
+  const {total,needsLogin,failures}=data.quotaBatch;
+  console.log(new Date().toISOString(),`Codex quota auto refresh: ${total-failures.length-needsLogin} updated, ${needsLogin} need sign-in, ${failures.length} failed`);
+  if(connection!==socket||contextId!==accountContext||socket.readyState!==1)return;
+  return call('Runtime.evaluate',{contextId,expression:'window.__kenAccountPanel?.receive("quota-auto",'+JSON.stringify(data)+')'});
+ }).catch(()=>{});
+}
+let ownsPanel=false;
+async function reportUpdate(message){
+ if(socket?.readyState!==1)return;
+ await call('Runtime.evaluate',{expression:`window.__kenGlassPanel?.updateStatus(${JSON.stringify(updates.active.version)},${JSON.stringify(message)})`}).catch(()=>{});
+}
+async function swapRenderer(next){
+ const old=renderer;
+ renderer=next.renderer;source=null;assetEpoch++;updating=true;
+ try{
+  await prepareTheme();
+  const result=await call('Runtime.evaluate',{expression:`(()=>{
+   const previous=window.__kenGlassAssetURLs;
+   window.__kenGlassAssetURLs=[];
+   try{
+    ${source}
+    return !!window.__kenGlassPanel?.getDiagnostics().companion;
+   }finally{previous?.forEach(url=>URL.revokeObjectURL(url))}
+  })()`,returnByValue:true});
+  if(!result.result?.value)throw Error('Theme mount failed');
+  ownsPanel=true;lastUsageSignature=null;
+ }catch(error){renderer=old;source=null;throw error}
+ finally{updating=false}
+}
+async function checkUpdate(manual=false){
+ nextCheck=Date.now()+21600000;
+ const connection=socket;
+ await reportUpdate('正在檢查更新…');
+ try{
+  const message=await updates.check(swapRenderer,()=>!stopping && (manual||autoUpdate) && connection===socket && socket?.readyState===1 && ownsPanel);
+  await reportUpdate(message);
+ }catch(error){
+  console.error('Theme update:',error.message);
+  await reportUpdate('更新未完成，保留原版本。');
+ }
 }
 async function connect(){
  const info=await currentCdp();if(!info)return;
@@ -200,9 +284,17 @@ async function connect(){
  const target=targets.find(t=>t.type==='page'&&t.url==='app://-/index.html');if(!target)throw Error('Waiting for main window');
  socket=new WebSocket(target.webSocketDebuggerUrl);
  await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j});
- codexPid=mainPid;accountContext=null;accountAttempted=false;
+ codexPid=mainPid;ownsPanel=false;accountContext=null;accountAttempted=false;
  socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.executionContextsCleared'){lastUsageSignature=null;assetEpoch++;accountContext=null;accountAttempted=false;}const p=pending.get(m.id);if(p){clearTimeout(p.timer);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)}else if(m.method==='Runtime.bindingCalled'){
-  if(m.params.name==='__kenGlassNative')onNative(m.params.payload);
+  if(m.params.name==='__kenGlassUpdate'){
+   const action=m.params.payload;
+   if(action==='check')void checkUpdate(true);
+   if(action==='on'||action==='off'){
+    autoUpdate=action==='on';
+    void reportUpdate(autoUpdate?'每 6 小時檢查 GitHub Releases。':'自動更新已關閉');
+   }
+  }
+  else if(m.params.name==='__kenGlassNative')onNative(m.params.payload);
   else if(m.params.name==='__kenGlassNativeCheck')checkBackdrop(m.params.payload).catch(e=>console.error(e.message));
   else if(m.params.name==='__kenGlassLoadAsset')queueAsset(m.params);
   else if(m.params.name==='__kenAccountsRequest')handleAccounts(m.params).catch(()=>{});
@@ -210,6 +302,7 @@ async function connect(){
  socket.onclose=()=>{assetEpoch++;nativeRevision++;clearTimeout(nativeRetryTimer);nativeRetryTimer=null;backdropWatch?.off();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('CDP disconnected'))}pending.clear()};
  lastUsageSignature=null;startupTiming={connectedAt:new Date().toISOString(),start:performance.now(),assets:[]};
  await call('Runtime.enable');await call('Page.enable');
+ await call('Runtime.addBinding',{name:'__kenGlassUpdate'});
  await call('Runtime.addBinding',{name:'__kenGlassNative'});
  await call('Runtime.addBinding',{name:'__kenGlassNativeCheck'});
  await call('Runtime.addBinding',{name:'__kenGlassLoadAsset'});
@@ -217,9 +310,20 @@ async function connect(){
  console.log(new Date().toISOString(),'Theme connected; waiting for app shell');
 }
 async function mountWhenReady(){
+ if(updating)return false;
  const probe=await call('Runtime.evaluate',{expression:`(${probeThemeStartup.toString()})()`,returnByValue:true});
- if(probe.result?.value==='mounted')return true;
- if(probe.result?.value!=='ready')return false;
+ // Bindings belong to this CDP connection. An inherited panel may have sent
+ // its one-shot asset and DWM requests to a helper that exited mid-startup.
+ if(probe.result?.value==='mounted'){
+  if(ownsPanel)return true;
+  console.log(new Date().toISOString(),'Reattaching inherited panel on new connection');
+  await call('Runtime.evaluate',{expression:`(()=>{
+   window.__kenGlassPanel?.dispose(false);
+   window.__kenGlassAssetURLs?.forEach(url=>URL.revokeObjectURL(url));
+   delete window.__kenGlassAssetURLs;
+   delete window.__kenGlassAssetChunks;
+  })()`});
+ }else if(probe.result?.value!=='ready')return false;
  const readyAt=performance.now();
  if(startupTiming)startupTiming.gateMs=Math.round(readyAt-startupTiming.start);
  await prepareTheme();
@@ -230,7 +334,19 @@ async function mountWhenReady(){
   const evalStart=performance.now();
   const result=await call('Runtime.evaluate',{expression:source});
   const evalEnd=performance.now();
-  if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));
+  if(result.exceptionDetails){
+   if(renderer){
+    await updates.revert();renderer=updates.active.renderer;source=null;assetEpoch++;
+    console.error('Reverting incompatible theme renderer');
+    return false;
+   }
+   throw Error(JSON.stringify(result.exceptionDetails));
+  }
+  ownsPanel=true;
+  const prefs=await call('Runtime.evaluate',{expression:'window.__kenGlassPanel?.getState().autoUpdate',returnByValue:true});
+  autoUpdate=prefs.result?.value===true;
+  if(!nextCheck)nextCheck=Date.now()+20000;
+  await reportUpdate(autoUpdate?'每 6 小時檢查 GitHub Releases。':'自動更新已關閉');
   await nativeQueue;
   if(startupTiming){
    const timing={...startupTiming,evalMs:Math.round(evalEnd-evalStart),visualMs:Math.round(evalEnd-startupTiming.start),nativeMs:Math.round(performance.now()-evalEnd),totalMs:Math.round(performance.now()-startupTiming.start),payloadBytes:Buffer.byteLength(source)};
@@ -254,9 +370,11 @@ try{
   try{
    if(!mounted){await sleep(socket?.readyState===1?250:cdpHint?500:2000);continue;}
    await mountAccountPanel();
+   refreshAccountQuotas();
+   if(autoUpdate && Date.now()>=nextCheck)void checkUpdate();
    const usage=await tokenFeed.poll();
    const signature=JSON.stringify([usage.totalTokens,usage.errors]);
-   if(socket?.readyState===1&&(usage.events.length||signature!==lastUsageSignature)){
+   if(socket?.readyState===1&&(usage.actions.length||usage.events.length||signature!==lastUsageSignature)){
     const accepted=await call('Runtime.evaluate',{expression:`Boolean(window.__kenGlassPanel&&(window.__kenGlassPanel.receiveTokenUsage(${JSON.stringify(usage)}),true))`,returnByValue:true});
     if(accepted.result?.value)lastUsageSignature=signature;
    }
@@ -271,6 +389,7 @@ try{
   await call('Runtime.evaluate',{expression:"document.getElementById('ken-theme-loading')?.remove()"}).catch(()=>{});
   await call('Runtime.evaluate',{expression:'window.__kenGlassPanel?.dispose(true)'}).catch(()=>{});
   await call('Runtime.evaluate',{expression:'window.__kenGlassAssetURLs?.forEach(url=>URL.revokeObjectURL(url));delete window.__kenGlassAssetURLs;delete window.__kenGlassAssetChunks'}).catch(()=>{});
+  await call('Runtime.removeBinding',{name:'__kenGlassUpdate'}).catch(()=>{});
   await call('Runtime.removeBinding',{name:'__kenGlassNative'}).catch(()=>{});
   await call('Runtime.removeBinding',{name:'__kenGlassNativeCheck'}).catch(()=>{});
   await call('Runtime.removeBinding',{name:'__kenGlassLoadAsset'}).catch(()=>{});

@@ -1,5 +1,5 @@
 // Uses the application's own query cache and confirmation flow; never calls reset APIs.
-function installUsageShortcuts() {
+function installUsageShortcuts(onLimits) {
   window.__kenUsageShortcuts?.dispose();
   const host = document.createElement('div');
   host.id = 'ken-usage-shortcuts';
@@ -9,6 +9,11 @@ function installUsageShortcuts() {
     nav{display:flex;gap:6px}button{font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:7px;height:28px;padding:0 11px;border:1px solid var(--kg-stroke,#ffffff25);border-radius:9px;background:color-mix(in srgb,var(--kg-menu,#17202b) 60%,transparent);backdrop-filter:blur(24px) saturate(135%);-webkit-app-region:no-drag}
     button:hover{background:var(--kg-hover,#ffffff25)}button:focus-visible{outline:2px solid var(--kg-focus,#9df)}strong{font-weight:600;font-variant-numeric:tabular-nums}span{opacity:.8}.meter{width:34px;height:3px;background:#8885;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--kg-link,#98d4e4);width:0;transition:width .3s}
     button:disabled{opacity:.55;cursor:wait}@media(max-width:1050px){:host{left:345px}.meter{display:none}button{padding:0 7px;gap:4px}}@media(max-width:780px){:host{left:340px}button{padding:0 5px}span{display:none}}@media(max-width:620px){:host{display:none}}
+    :host-context(html[data-ken-glass]) {
+      & button {border-radius:8px;border-color:var(--kg-frost-border);background:var(--kg-frost-film),var(--kg-frost-control);box-shadow:var(--kg-frost-control-shadow);backdrop-filter:none}
+      & button:hover:not(:disabled) {background-color:var(--kg-frost-hover)}
+      & button:active:not(:disabled) {box-shadow:var(--kg-frost-pressed-shadow)}
+    }
   </style><nav aria-label="額度快捷區"><button id="primary" title="讀取 5 小時額度"><span>5 小時</span><strong>—</strong><b class="meter"><i></i></b></button><button id="weekly" title="讀取每週額度"><span>每週</span><strong>—</strong><b class="meter"><i></i></b></button><button id="reset" title="開啟原生重置券視窗；仍需確認"><span>重置券</span><strong>—</strong></button></nav>`;
   document.body.append(host);
   let client, unsubscribe, disposed = false, busy = false, updatedAt = 0;
@@ -57,14 +62,14 @@ function installUsageShortcuts() {
       shadow.getElementById('reset').title = error.message;
     } finally { busy = false; }
   }
-  function usageQuery() {
+  function usageQuery(allowEmpty = false) {
     const queries = client.getQueryCache().findAll({queryKey:['rate-limit-status']})
-      .filter(q => q.queryKey[1] !== 'image-generation' && q.state.data?.rate_limit);
+      .filter(q => q.queryKey[1] !== 'image-generation' && (allowEmpty || q.state.data?.rate_limit));
     return queries.find(q => q.getObserversCount() > 0) || queries.find(q => q.queryKey.length === 1);
   }
   async function readLimits(force = false) {
     connect();
-    let query = client && usageQuery();
+    let query = client && usageQuery(force);
     if (force && query) {
       await client.refetchQueries({queryKey:query.queryKey,exact:true},{throwOnError:true});
       query = usageQuery();
@@ -76,7 +81,9 @@ function installUsageShortcuts() {
       windowDurationMins: value.limit_window_seconds ? value.limit_window_seconds / 60 : null
     } : null;
     return {
+      accountId: data.account_id,
       rateLimits: {
+        planType: data.plan_type,
         primary: windowInfo(data.rate_limit?.primary_window),
         secondary: windowInfo(data.rate_limit?.secondary_window)
       },
@@ -84,11 +91,15 @@ function installUsageShortcuts() {
       updatedAt: query.state.dataUpdatedAt
     };
   }
+  let lastData;
   function render() {
-    if (disposed || !client) return;
+    if (disposed || !client || document.hidden || refreshFrame!==null || refreshTimer) return;
     const query = usageQuery();
     const data = query?.state.data;
     updatedAt = query?.state.dataUpdatedAt || 0;
+    if(data===lastData && data)return;
+    lastData=data;
+    onLimits(data?.rate_limit);
     for (const [id,win] of [['primary',data?.rate_limit?.primary_window],['weekly',data?.rate_limit?.secondary_window]]) {
       const b = shadow.getElementById(id), value = Number.isFinite(win?.used_percent) ? Math.max(0,Math.min(100,100-win.used_percent)) : null;
       b.querySelector('strong').textContent = value == null ? '—' : `${Math.round(value)}%`;
@@ -120,17 +131,28 @@ function installUsageShortcuts() {
   shadow.getElementById('primary').onclick = () => openNative();
   shadow.getElementById('weekly').onclick = () => openNative();
   shadow.getElementById('reset').onclick = () => openNative(true);
-  const timer = setInterval(refresh,60000);
-  const retry = setInterval(connect,3000);
-  window.addEventListener('focus',refresh);
-  window.__kenUsageShortcuts = {readLimits,getDiagnostics:()=>({connected:!!client,updatedAt,buttons:[...shadow.querySelectorAll('button')].map(e=>({text:e.textContent,title:e.title}))}),dispose(){disposed=true;clearInterval(timer);clearInterval(retry);unsubscribe?.();window.removeEventListener('focus',refresh);host.remove();delete window.__kenUsageShortcuts;}};
+  let refreshTimer,refreshFrame=null;
+  function deferRefresh(){
+    clearTimeout(refreshTimer);refreshTimer=undefined;
+    if(refreshFrame!==null)cancelAnimationFrame(refreshFrame);
+    refreshFrame=null;
+    if(!document.hidden)refreshFrame=requestAnimationFrame(()=>{
+      refreshFrame=null;
+      refreshTimer=setTimeout(()=>{refreshTimer=undefined;refresh()},720);
+    });
+  }
+  const timer = setInterval(()=>{if(!document.hidden && refreshFrame===null && !refreshTimer)refresh()},60000);
+  const retry = setInterval(()=>{if(!client && !document.hidden && refreshFrame===null && !refreshTimer)connect()},3000);
+  window.addEventListener('focus',deferRefresh);
+  document.addEventListener('visibilitychange',deferRefresh);
+  window.__kenUsageShortcuts = {readLimits,getDiagnostics:()=>({connected:!!client,updatedAt,buttons:[...shadow.querySelectorAll('button')].map(e=>({text:e.textContent,title:e.title}))}),dispose(){disposed=true;clearInterval(timer);clearInterval(retry);unsubscribe?.();clearTimeout(refreshTimer);if(refreshFrame!==null)cancelAnimationFrame(refreshFrame);window.removeEventListener('focus',deferRefresh);document.removeEventListener('visibilitychange',deferRefresh);host.remove();delete window.__kenUsageShortcuts;}};
   connect();
 }
 
 // Runs only in the Codex main renderer. Images stay in local IndexedDB.
-(function installGlass(css, appearanceFor, presets, panelCss, createAquarium, aquariumImage, fishAtlas, reefAtlas, createCosmos, galaxyImage, exoticAtlas) {
+(function installGlass(css, appearanceFor, presets, panelCss, createAquarium, aquariumImage, fishAtlas, reefAtlas, createCosmos, galaxyImage, exoticAtlas, createCompanion) {
   window.__kenGlassPanel?.dispose(false);
-  installUsageShortcuts();
+
   for (const id of ['ken-desktop-test', 'ken-glass-foreground', 'ken-glass-background', 'ken-glass-switcher']) {
     document.getElementById(id)?.remove();
   }
@@ -141,14 +163,17 @@ function installUsageShortcuts() {
   const firstColors = {base:'#111d30', left:'#3b91b3', right:'#7e55a7'};
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch { saved = {}; }
-  const prefs = {mode:'clear', opacity:82, keepForeground:true, backgroundOpacity:45, backgroundBlur:false, imageShade:28, surfaceStrength:50, aquariumMotion:true, aquariumOpacity:85, cosmosMotion:true, cosmosOpacity:90, ...saved};
+  const prefs = {astra:true,effortSlider:true,autoUpdate:true,mode:'clear', opacity:82, keepForeground:true, backgroundOpacity:45, backgroundBlur:false, imageShade:28, surfaceStrength:50, aquariumMotion:true, aquariumOpacity:85, cosmosMotion:true, cosmosOpacity:90, ...saved};
   prefs.mode = {desktop:'clear', silver:'clear', blue:'color'}[prefs.mode] || prefs.mode;
   if (!['clear', 'color', 'image', 'aquarium', 'cosmos', 'original'].includes(prefs.mode)) prefs.mode = 'clear';
   prefs.aquariumMotion = prefs.aquariumMotion !== false;
+  prefs.sardines = prefs.sardines !== false;
   const oceanScenes=Array.isArray(aquariumImage)?aquariumImage:[{id:'original',name:'深海微光',description:'冷光與銀影，安靜的深藍。',url:aquariumImage}];
   prefs.aquariumScene=oceanScenes.some(scene=>scene.id===prefs.aquariumScene)?prefs.aquariumScene:'original';
   prefs.cosmosMotion = prefs.cosmosMotion !== false;
-  delete prefs.cosmosScene;
+  prefs.cosmosScene = prefs.cosmosScene === 'galaxy' ? 'galaxy' : 'orbit';
+  prefs.cosmosFeed = prefs.cosmosFeed !== false;
+  const skyName = () => prefs.cosmosScene === 'orbit' ? '星環遠航' : '銀河星海';
   const number = (value, min, max, fallback) => Number.isFinite(Number(value)) ? Math.max(min, Math.min(max, Number(value))) : fallback;
   prefs.opacity = number(prefs.opacity, 55, 100, 82);
   prefs.backgroundOpacity = number(prefs.backgroundOpacity, 0, 100, 45);
@@ -172,9 +197,11 @@ function installUsageShortcuts() {
   const oceanScene=()=>oceanScenes.find(scene=>scene.id===prefs.aquariumScene)||oceanScenes[0];
   let tokenUsage=null;
   const aquarium = createAquarium(background, oceanScene().url, fishAtlas, reefAtlas, exoticAtlas);
-  const cosmos = createCosmos(background, galaxyImage);
+  const cosmos = createCosmos(background, galaxyImage,()=>requestAsset('orbit.png'));
+  const companion = createCompanion(prefs,aquarium,requestAsset);
+  installUsageShortcuts(companion.limits);
   const fishFiles = ['fish-atlas.png', 'fish-atlas-reef.png', 'fish-atlas-exotic.png'];
-  const galaxyFile = 'milky-way.png';
+  const galaxyFile = 'milky-way.png', planetFile = 'orbit-material.png';
   const assetURLs = new Map(), pendingAssets = new Set();
   function requestAsset(file) {
     if (!file || assetURLs.has(file) || pendingAssets.has(file) || !window.__kenGlassLoadAsset) return;
@@ -182,11 +209,23 @@ function installUsageShortcuts() {
     window.__kenGlassLoadAsset(file);
   }
   function receiveAsset(file, url) {
-    if (disposed || !pendingAssets.delete(file) || !url) return;
+    if (disposed || !pendingAssets.delete(file)) return;
+    if (!url) { if(file===planetFile)requestAsset('orbit.png'); return; }
     assetURLs.set(file, url);
+    if(file==='astra.png') companion.load(url);
     const scene = oceanScene();
     if (file === scene.file) aquarium.setBackdrop(url, scene.id);
     if (file === galaxyFile) cosmos.setImage(url);
+    if (file === planetFile) cosmos.setPlanet(url,true);
+    if (file === 'orbit.png') cosmos.setPlanet(url);
+    if (file === 'scene-strip.png') {
+      const tiles = [...shadow.querySelectorAll('.ocean-preview'),shadow.querySelector('[data-sky="galaxy"] span'),shadow.querySelector('[data-sky="orbit"] span')];
+      tiles.forEach((tile,i) => {
+        tile.style.backgroundImage = 'url('+JSON.stringify(url)+')';
+        tile.style.backgroundSize = '100% '+(tiles.length*100)+'%';
+        tile.style.backgroundPosition = 'center '+(100*i/(tiles.length-1))+'%';
+      });
+    }
     if (fishFiles.includes(file) && fishFiles.every(name => assetURLs.has(name))) {
       aquarium.setAtlases(...fishFiles.map(name => assetURLs.get(name)));
     }
@@ -197,9 +236,11 @@ function installUsageShortcuts() {
   const shadow = host.attachShadow({mode:'open'});
   shadow.innerHTML = `<style>${panelCss}</style>
 
-  <button id="toggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel" aria-label="開啟佈景工作室"><span id="toggle-dot" aria-hidden="true"></span>佈景</button>
+  <div id="glass-toolbar">
+    <button id="toggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel" aria-label="開啟佈景工作室"><span id="toggle-dot" aria-hidden="true"></span>佈景</button>
+  </div>
   <section id="panel" hidden role="dialog" aria-modal="false" aria-labelledby="panel-title">
-    <header class="panel-header"><div><div class="eyebrow">CODEX GLASS</div><h1 id="panel-title">佈景工作室</h1><p class="subtitle" id="active-name">替今天的工作換個心情。</p></div><button id="close" aria-label="關閉佈景工作室">×</button></header>
+    <header class="panel-header"><div><div class="eyebrow">CODEX GLASS</div><h1 id="panel-title">佈景工作室</h1><p class="subtitle" id="active-name">替今天的工作換個心情。</p></div><button id="close" aria-label="關閉佈景工作室"><span class="close-mark" aria-hidden="true"></span></button></header>
     <div class="panel-body">
       <div class="choices" role="group" aria-label="背景種類">
         <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear" aria-hidden="true"></span>清透</button>
@@ -226,10 +267,12 @@ function installUsageShortcuts() {
         <div class="section-heading"><strong>海底風景</strong><span>點選換一片海</span></div>
         <div id="ocean-gallery" role="group" aria-label="深海背景"></div>
         <p class="note" id="ocean-description"></p>
-        <p class="note">16 種魚魚：鯨鯊、魟魚、雙髻鯊、海鰻、河豚、海馬、麒麟魚、花鱸，還有小丑魚等熟面孔。</p>
+        <p class="note">藍色小魚成群游過，偶爾遇見一兩尾彩色珊瑚礁魚。</p>
         <label class="range-label" for="fish-count">魚魚數量<output id="fish-count-value"></output></label>
         <input id="fish-count" type="range" min="14" max="90" step="1">
         <div class="reading-options fish-density" role="group" aria-label="魚群密度"><button data-fish-count="24">悠游 · 24</button><button data-fish-count="60">熱鬧 · 60</button><button data-fish-count="90">滿滿魚魚 · 90</button></div>
+        <label class="range-label" for="sardines">銀白沙丁魚漩渦<input id="sardines" type="checkbox"></label>
+        <p class="note">遠處的魚群會聚攏盤旋，再散成銀色長帶。這群魚不占上面的數量。</p>
         <p class="note" id="token-feed-status" role="status">Token 飼料：等候本機用量事件…</p>
         <p class="note">每 10,000 tokens 換一顆，啟動後累積。Astra 🥹✨ · Sol 😋💕 · Terra 😑💭 · Luna 🤢🤮。</p>
         <div class="section-heading"><strong>手動試吃</strong><span>一次 6 顆 · 不計入 token 用量</span></div>
@@ -244,9 +287,32 @@ function installUsageShortcuts() {
         <p class="note">休息時留下靜態魚影。也會配合系統的減少動態效果設定。</p>
       </div>
       <div id="cosmos-control" hidden>
-        <div class="aquarium-title"><span aria-hidden="true">✧</span><div><strong>銀河星海</strong><p class="note">銀河在遠方延伸，彗星偶爾劃過寂靜。</p></div></div>
+        <div class="skies" role="group" aria-label="宇宙景色">
+          <button data-sky="orbit"><span aria-hidden="true"></span>星環遠航</button>
+          <button data-sky="galaxy"><span aria-hidden="true"></span>銀河星海</button>
+        </div>
+        <label class="range-label" for="cosmos-feed">用 token 點亮流星<input id="cosmos-feed" type="checkbox"></label>
+        <p class="note">各模型每累積 1 萬 tokens 就會劃過一波流星。最近 20 秒燒得越快，雨勢越大。</p>
+        <div class="meteor-samples" role="group" aria-label="試看不同模型的流星">
+          <button data-meteor-tier="astra">Astra</button>
+          <button data-meteor-tier="sol">Sol</button>
+          <button data-meteor-tier="terra">Terra</button>
+          <button data-meteor-tier="luna">Luna</button>
+        </div>
+        <p class="note">點模型試看流星，預覽不計入用量。</p>
+        <button class="action" id="cosmos-preview">看一場流星雨</button>
         <label class="range-label" for="cosmos-pause">暫停星空<input id="cosmos-pause" type="checkbox"></label>
         <p class="note">暫停時保留眼前的風景，也會配合系統的減少動態效果設定。</p>
+      </div>
+      <div class="control" id="companion-control">
+        <div class="section-heading"><strong>Astra</strong><span id="astra-version">Glass 7.0</span></div>
+        <label class="range-label" for="astra">輸入框上的 Astra<input id="astra" type="checkbox"></label>
+        <p class="note">點一下摸頭，拖起來再放手。她會跟著本機指令結果和用量做動作。</p>
+        <div class="footer-actions"><button id="astra-trip" class="action">摔一跤</button><button id="astra-scene" class="action">追流星</button></div>
+        <label class="range-label" for="effortSlider">思考程度拉桿<input id="effortSlider" type="checkbox"></label>
+        <label class="range-label" for="autoUpdate">自動更新佈景<input id="autoUpdate" type="checkbox"></label>
+        <p class="note" id="ota-status" role="status">每 6 小時檢查 GitHub Releases。</p>
+        <button class="action" id="ota-check">檢查更新</button>
       </div>
       <div class="control" id="desktop-control">
         <div class="section-heading" style="margin-top:0"><strong>閱讀舒適度</strong><span>各佈景共用</span></div>
@@ -272,7 +338,7 @@ function installUsageShortcuts() {
     const button=document.createElement('button');button.className='ocean-scene';button.dataset.oceanScene=scene.id;
     button.setAttribute('aria-label',scene.name);
     const preview=document.createElement('span');preview.className='ocean-preview';preview.setAttribute('aria-hidden','true');
-    preview.style.backgroundImage=`url(${JSON.stringify(scene.url)})`;
+    if(scene.url)preview.style.backgroundImage=`url(${JSON.stringify(scene.url)})`;
     const name=document.createElement('strong');name.textContent=scene.name;
     button.append(preview,name);button.onclick=()=>{prefs.aquariumScene=scene.id;apply(false);};
     $('ocean-gallery').append(button);
@@ -300,7 +366,7 @@ function installUsageShortcuts() {
     t === null ? root.removeAttribute('data-theme') : root.setAttribute('data-theme', t);
   }
   function status() {
-    $('status').textContent = prefs.mode === 'cosmos' ? `已自動儲存 · 銀河星海 · ${cosmos.getDiagnostics().running ? '星空流動中' : '靜靜看星空'}` : prefs.mode === 'aquarium' ? `已自動儲存 · ${oceanScene().name} · ${prefs.aquariumFishCount} 隻魚 · ${aquarium.getDiagnostics().running ? '悠游中' : '靜靜看海'}` : prefs.mode === 'original' ? '已還原原始外觀' :
+    $('status').textContent = prefs.mode === 'cosmos' ? `已自動儲存 · ${skyName()} · ${cosmos.getDiagnostics().running ? '星空流動中' : '靜靜看星空'}` : prefs.mode === 'aquarium' ? `已自動儲存 · ${oceanScene().name} · ${prefs.aquariumFishCount} 隻魚 · ${aquarium.getDiagnostics().running ? '悠游中' : '靜靜看海'}` : prefs.mode === 'original' ? '已還原原始外觀' :
       prefs.keepForeground ? `已自動儲存 · 背景 ${prefs.backgroundOpacity}% · ${compatibility ? '相容模式模擬玻璃' : prefs.backgroundBlur ? '毛玻璃' : '清透玻璃'}` : `已自動儲存 · 視窗不透明度 ${prefs.opacity}%`;
   }
   function native(force = false) {
@@ -345,11 +411,22 @@ function installUsageShortcuts() {
       requestAsset(scene.file);
       fishFiles.forEach(requestAsset);
     }
-    if (mode === 'cosmos' && visibleBackground) requestAsset(galaxyFile);
+    if (mode === 'cosmos' && visibleBackground) {
+      requestAsset(galaxyFile);
+      if (prefs.cosmosScene === 'orbit') requestAsset(planetFile);
+    }
+    $('sardines').checked=prefs.sardines;
+    $('sardines').parentElement.hidden=typeof aquarium.setSardines!=='function';
+    $('sardines').parentElement.nextElementSibling.hidden=$('sardines').parentElement.hidden;
+    aquarium.setSardines?.(prefs.sardines);
     aquarium.setFishCount(prefs.aquariumFishCount);
     aquarium.setActive(mode === 'aquarium' && visibleBackground,prefs.aquariumMotion);
-    cosmos.setActive(mode === 'cosmos' && visibleBackground,prefs.cosmosMotion);
-    $('active-name').textContent = mode === 'cosmos' ? `銀河星海 · 玻璃後的宇宙` : mode === 'aquarium' ? `${oceanScene().name} · ${prefs.aquariumFishCount} 隻魚陪你工作` : mode === 'color' ? `${preset?.name || '我的配色'} · ${expectedTheme === 'light' ? '明亮' : '深色'}玻璃` : mode === 'image' ? '圖片玻璃 · 讓喜歡的風景陪你工作' : mode === 'original' ? 'Codex 原始外觀' : '清透玻璃 · 留一點空間給桌面風景';
+    cosmos.setFeed(prefs.cosmosFeed);
+    cosmos.setActive(mode === 'cosmos' && visibleBackground,prefs.cosmosMotion,prefs.cosmosScene);
+    shadow.querySelectorAll('[data-sky]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.sky === prefs.cosmosScene)));
+    $('cosmos-feed').checked = prefs.cosmosFeed;
+    updateMeteorControls();
+    $('active-name').textContent = mode === 'cosmos' ? `${skyName()} · 玻璃後的宇宙` : mode === 'aquarium' ? `${oceanScene().name} · ${prefs.aquariumFishCount} 隻魚陪你工作` : mode === 'color' ? `${preset?.name || '我的配色'} · ${expectedTheme === 'light' ? '明亮' : '深色'}玻璃` : mode === 'image' ? '圖片玻璃 · 讓喜歡的風景陪你工作' : mode === 'original' ? 'Codex 原始外觀' : '清透玻璃 · 留一點空間給桌面風景';
     $('toggle-dot').style.background = mode === 'color' || animatedMode() ? appearanceFor(prefs).background : mode === 'image' && imageURL ? `url(${JSON.stringify(imageURL)}) center/cover` : 'linear-gradient(135deg,#b5bdc9,#687686)';
     $('toggle').title = $('active-name').textContent;
     $('gallery-control').hidden = mode === 'image' || animatedMode();
@@ -360,7 +437,14 @@ function installUsageShortcuts() {
     $('fish-count').value=prefs.aquariumFishCount;$('fish-count-value').textContent=prefs.aquariumFishCount+' 隻';
     $('aquarium-pause').checked = !prefs.aquariumMotion;
     $('cosmos-control').hidden = mode !== 'cosmos';
+    if(animatedMode() && !$('panel').hidden)requestAsset('scene-strip.png');
     $('cosmos-pause').checked = !prefs.cosmosMotion;
+    $('companion-control').hidden = mode === 'original';
+    for(const id of ['astra','effortSlider','autoUpdate']) $(id).checked=prefs[id];
+    $('astra-scene').hidden=!animatedMode();
+    $('astra-scene').textContent=mode==='aquarium'?'餵魚':'追流星';
+    $('astra-trip').disabled=$('astra-scene').disabled=!prefs.astra;
+    companion.refresh();
     $('desktop-control').hidden = mode === 'original';
     $('palette-control').hidden = mode !== 'color'; $('image-control').hidden = mode !== 'image';
     for (const k of Object.keys(firstColors)) $('color-' + k).value = prefs.colors[k];
@@ -383,8 +467,15 @@ function installUsageShortcuts() {
     $('shade').value = prefs.imageShade; $('shade-value').textContent = prefs.imageShade + '%';
     save(); if (updateNative || themeChanged) native(themeChanged); else if (!nativeFailed) status();
   }
+  function updateMeteorControls(){
+    const paused=!cosmos.getDiagnostics().running;
+    $('cosmos-preview').disabled=paused;
+    shadow.querySelectorAll('[data-meteor-tier]').forEach(b=>b.disabled=paused);
+  }
   function open(value, returnFocus = false) {
+    if(value && animatedMode())requestAsset('scene-strip.png');
     $('panel').hidden = !value; $('toggle').setAttribute('aria-expanded', String(value));
+    if (value) updateMeteorControls();
     if (value) (shadow.querySelector('.choice[aria-pressed="true"]') || $('close')).focus({preventScroll:true});
     else if (returnFocus) $('toggle').focus({preventScroll:true});
   }
@@ -397,7 +488,15 @@ function installUsageShortcuts() {
   for (const k of Object.keys(firstColors)) $('color-' + k).oninput = () => { prefs.colors[k] = $('color-' + k).value; apply(false); };
   $('reset-colors').onclick = () => { prefs.colors = {...firstColors}; apply(false); };
   shadow.querySelectorAll('[data-reading]').forEach(b => b.onclick = () => { prefs.surfaceStrength = Number(b.dataset.reading); apply(false); });
+  for(const id of ['astra','effortSlider','autoUpdate']) $(id).onchange=()=>{
+    prefs[id]=$(id).checked;apply(false);
+    if(id==='autoUpdate')window.__kenGlassUpdate?.(prefs[id]?'on':'off');
+  };
+  $('ota-check').onclick=()=>window.__kenGlassUpdate?.('check');
+  $('astra-trip').onclick=()=>{open(false);companion.preview()};
+  $('astra-scene').onclick=()=>{open(false);if(prefs.mode==='cosmos')cosmos.preview('astra');companion.scene()};
   $('original').onclick = () => { prefs.mode = 'original'; apply(); };
+  $('sardines').onchange=()=>{prefs.sardines=$('sardines').checked;apply(false)};
   $('aquarium-pause').onchange = () => { prefs.aquariumMotion = !$('aquarium-pause').checked; apply(false); };
   $('fish-count').oninput=()=>{prefs.aquariumFishCount=Number($('fish-count').value);apply(false);};
   shadow.querySelectorAll('[data-fish-count]').forEach(b=>b.onclick=()=>{prefs.aquariumFishCount=Number(b.dataset.fishCount);apply(false);});
@@ -407,6 +506,14 @@ function installUsageShortcuts() {
       aquarium.getDiagnostics().running?'魚魚還在吃，等一下再撒。':'先恢復魚魚游動，就可以試吃。';
     if(count)open(false);
   });
+  shadow.querySelectorAll('[data-sky]').forEach(b => b.onclick = () => { prefs.cosmosScene = b.dataset.sky; apply(false); });
+  $('cosmos-feed').onchange = () => { prefs.cosmosFeed = $('cosmos-feed').checked; apply(false); };
+  shadow.querySelectorAll('[data-meteor-tier]').forEach(b=>b.onclick=()=>showMeteors(b.dataset.meteorTier));
+  $('cosmos-preview').onclick = () => showMeteors();
+  function showMeteors(tier) {
+    if (cosmos.preview(tier)) {open(false,true);companion.scene()}
+    else $('status').textContent = cosmos.getDiagnostics().running ? '流星正在劃過，稍等一下。' : '請先恢復星空動態。';
+  };
   $('cosmos-pause').onchange = () => { prefs.cosmosMotion = !$('cosmos-pause').checked; apply(false); };
   $('opacity').oninput = () => {
     prefs[prefs.keepForeground ? prefs.mode === 'cosmos' ? 'cosmosOpacity' : prefs.mode === 'aquarium' ? 'aquariumOpacity' : 'backgroundOpacity' : 'opacity'] = Number($('opacity').value);
@@ -445,14 +552,13 @@ function installUsageShortcuts() {
     imageURL = url; prefs.imageName = file.name; prefs.mode = 'image'; apply(); $('status').textContent = '圖片已儲存在本機。';
   }
   $('file').onchange = async () => { try { await importFile($('file').files[0]); } catch(e) { $('status').textContent = e.message; } finally { $('file').value = ''; } };
-  let checkScheduled = false, themeRepairs = 0, backdropRepairs = 0;
+  let checkScheduled, themeRepairs = 0, backdropRepairs = 0;
   function scheduleBackdropCheck() {
-    if (checkScheduled) return;
-    checkScheduled = true;
-    queueMicrotask(() => {
-      checkScheduled = false;
-      if (!disposed && prefs.mode !== 'original' && prefs.keepForeground) window.__kenGlassNativeCheck?.('check');
-    });
+    if (checkScheduled || document.hidden) return;
+    checkScheduled = setTimeout(() => {
+      checkScheduled = undefined;
+      if (!disposed && !document.hidden && prefs.mode !== 'original' && prefs.keepForeground) window.__kenGlassNativeCheck?.('check');
+    },180);
   }
   const themeGuard = new MutationObserver(() => {
     if (disposed || prefs.mode === 'original' || root.getAttribute('data-theme') === expectedTheme) return;
@@ -497,10 +603,13 @@ function installUsageShortcuts() {
   };
   window.__kenGlassPanel = {
     getState:() => ({...prefs, colors:{...prefs.colors}, hasImage:!!imageURL}),
-    getDiagnostics:() => ({themeRepairs,backdropRepairs,expectedTheme,nativeFailed,nativePending,tokenUsage,aquarium:aquarium.getDiagnostics(),cosmos:cosmos.getDiagnostics()}),
+    updateStatus(version,text){$('astra-version').textContent='Glass '+version;$('ota-status').textContent=text},
+    getDiagnostics:() => ({companion:companion.diagnostics(),themeRepairs,backdropRepairs,expectedTheme,nativeFailed,nativePending,tokenUsage,aquarium:aquarium.getDiagnostics(),cosmos:cosmos.getDiagnostics()}),
     receiveTokenUsage(usage) {
       if(disposed||!usage||!Array.isArray(usage.events))return;
       tokenUsage=usage;aquarium.feed(usage.events);
+      const meteors=cosmos.feed(usage.events);
+      companion.receive(usage,meteors);
       const counts=usage.byModel||{};
       $('token-feed-status').textContent=`Token 飼料 · ${(usage.totalTokens||0).toLocaleString()} tokens · `+
         ['astra','sol','terra','luna'].map(k=>`${k} ${(counts[k]||0).toLocaleString()}`).join(' / ')+
@@ -511,7 +620,7 @@ function installUsageShortcuts() {
     open:() => open(true),
     dispose(restore = true) {
       window.__kenUsageShortcuts?.dispose();
-      disposed = true; aquarium.dispose(); cosmos.dispose(); themeGuard.disconnect(); titleGuard.disconnect(); unsubscribeSystemTheme?.();
+      disposed = true; clearTimeout(checkScheduled); companion.dispose(); aquarium.dispose(); cosmos.dispose(); themeGuard.disconnect(); titleGuard.disconnect(); unsubscribeSystemTheme?.();
       window.removeEventListener('message',backdropChanged);
       window.removeEventListener('focus',activated); document.removeEventListener('visibilitychange',visible);
       document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape,true);
@@ -528,4 +637,4 @@ function installUsageShortcuts() {
     imageURL = url; $('swatch-image').style.backgroundImage = `url(${JSON.stringify(imageURL)})`;
     if (prefs.mode === 'image') apply(false);
   }).catch(() => { if (!disposed && prefs.mode === 'image') $('status').textContent = '無法讀取已儲存的圖片，請重新選擇。'; });
-})(CSS_PLACEHOLDER, APPEARANCE_PLACEHOLDER, PRESETS_PLACEHOLDER, PANEL_CSS_PLACEHOLDER, AQUARIUM_PLACEHOLDER, AQUARIUM_IMAGE_PLACEHOLDER, FISH_ATLAS_PLACEHOLDER, REEF_ATLAS_PLACEHOLDER, COSMOS_PLACEHOLDER, GALAXY_IMAGE_PLACEHOLDER, EXOTIC_ATLAS_PLACEHOLDER);
+})(CSS_PLACEHOLDER, APPEARANCE_PLACEHOLDER, PRESETS_PLACEHOLDER, PANEL_CSS_PLACEHOLDER, AQUARIUM_PLACEHOLDER, AQUARIUM_IMAGE_PLACEHOLDER, FISH_ATLAS_PLACEHOLDER, REEF_ATLAS_PLACEHOLDER, COSMOS_PLACEHOLDER, GALAXY_IMAGE_PLACEHOLDER, EXOTIC_ATLAS_PLACEHOLDER, COMPANION_PLACEHOLDER);

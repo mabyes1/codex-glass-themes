@@ -10,6 +10,7 @@ import {createGlassAppearance} from '../packaging/payload/theme/glass-design.mjs
 import {glassPresets} from '../packaging/payload/theme/glass-presets.mjs';
 import {createAquariumLayer} from '../packaging/payload/theme/aquarium.mjs';
 import {aquariumBackdrops} from '../packaging/payload/theme/aquarium-backdrops.mjs';
+import {createCompanion} from '../packaging/payload/theme/companion.mjs';
 import {createCosmosLayer} from '../packaging/payload/theme/cosmos.mjs';
 const repository=fileURLToPath(new URL('../',import.meta.url));
 const dir=join(repository,'packaging/payload/theme');
@@ -22,17 +23,17 @@ assert.ok(executable,'Set CHROME_PATH to a Chromium browser executable');
 const [css,panelCss,panel]=await Promise.all(['glass.css','theme-panel.css','theme-panel.js'].map(name=>readFile(join(dir,name),'utf8')));
 let source;
 const assets=new Map();
-for(const name of [...aquariumBackdrops.map(s=>s.file),'fish-atlas.png','fish-atlas-reef.png','fish-atlas-exotic.png','milky-way.png'])assets.set('/assets/'+name,await readFile(join(dir,'assets',name)));
+for(const name of [...aquariumBackdrops.map(s=>s.file),'fish-atlas.png','fish-atlas-reef.png','fish-atlas-exotic.png','milky-way.png','orbit.png','orbit-material.png','scene-strip.png'])assets.set('/assets/'+name,await readFile(join(dir,'assets',name)));
 const server=createServer((req,res)=>{
   if(assets.has(req.url)){res.writeHead(200,{'Content-Type':'image/png'});res.end(assets.get(req.url));return;}
   if(req.url==='/panel.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(source);return;}
   const compatibility=new URL(req.url,'http://localhost').searchParams.get('compat')==='1';
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
-  res.end(`<!doctype html><html data-theme="dark"><head><meta charset="utf-8"></head><body><main data-app-shell-main-surface><h1>Compatibility acceptance fixture</h1><p>Colors, artwork, and readable foreground.</p></main><script>localStorage.clear();window.__kenGlassWin10Compat=${compatibility};window.nativeRequests=[];window.__kenGlassNative=value=>{nativeRequests.push(JSON.parse(value));queueMicrotask(()=>window.__kenGlassNativeResult?.(true,''));};</script><script>
+  res.end(`<!doctype html><html data-theme="dark"><head><meta charset="utf-8"></head><body><main data-app-shell-main-surface><h1>Compatibility acceptance fixture</h1><p>Colors, artwork, and readable foreground.</p></main><script>localStorage.clear();window.__kenGlassWin10Compat=${compatibility};window.__kenGlassLoadAsset=file=>queueMicrotask(()=>window.__kenGlassPanel.receiveAsset(file,'/assets/'+file));window.nativeRequests=[];window.__kenGlassNative=value=>{nativeRequests.push(JSON.parse(value));queueMicrotask(()=>window.__kenGlassNativeResult?.(true,''));};</script><script>
 window.fixtureQuota={rate_limit:{primary_window:{used_percent:25,reset_at:1792800000},secondary_window:{used_percent:40,reset_at:1793000000}},rate_limit_reset_credits:{available_count:2}};
-window.fixtureQuery={state:{data:window.fixtureQuota,dataUpdatedAt:Date.now()}};
+window.fixtureQuery={queryKey:['rate-limit-status'],getObserversCount:()=>1,state:{data:window.fixtureQuota,dataUpdatedAt:Date.now()}};
 window.fixtureListeners=[];window.fixtureResetConfirm=0;
-const fixtureClient={getQueryCache:()=>({find:()=>window.fixtureQuery,subscribe:fn=>{window.fixtureListeners.push(fn);return ()=>{};}}),refetchQueries:()=>Promise.resolve()};
+const fixtureClient={getQueryCache:()=>({findAll:()=>[window.fixtureQuery],subscribe:fn=>{window.fixtureListeners.push(fn);return ()=>{};}}),refetchQueries:()=>Promise.resolve()};
 const profileButton=document.createElement('button');profileButton.setAttribute('aria-label','Open profile menu');profileButton.setAttribute('aria-controls','fixture-profile-menu');profileButton.setAttribute('aria-expanded','false');
 profileButton.__reactFiber$fixture={memoizedProps:{client:fixtureClient}};
 profileButton.addEventListener('pointerdown',()=>{profileButton.setAttribute('aria-expanded','true');if(document.getElementById('fixture-profile-menu'))return;const menu=document.createElement('div');menu.id='fixture-profile-menu';menu.innerHTML='<div role="menuitem">Usage</div><button>2 resets available</button>';menu.querySelector('[role="menuitem"]').__reactFiber$fixture={memoizedProps:{onSelect:()=>{}}};menu.querySelector('button').onclick=()=>{window.fixtureResetConfirm++;};document.body.append(menu);});document.body.append(profileButton);
@@ -41,7 +42,7 @@ profileButton.addEventListener('pointerdown',()=>{profileButton.setAttribute('ar
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
 const asset=name=>origin+'/assets/'+name;
-const replacements={CSS_PLACEHOLDER:JSON.stringify(css),APPEARANCE_PLACEHOLDER:createGlassAppearance.toString(),PRESETS_PLACEHOLDER:JSON.stringify(glassPresets),PANEL_CSS_PLACEHOLDER:JSON.stringify(panelCss),AQUARIUM_PLACEHOLDER:createAquariumLayer.toString(),AQUARIUM_IMAGE_PLACEHOLDER:JSON.stringify(aquariumBackdrops.map(s=>({...s,url:asset(s.file)}))),FISH_ATLAS_PLACEHOLDER:JSON.stringify(asset('fish-atlas.png')),REEF_ATLAS_PLACEHOLDER:JSON.stringify(asset('fish-atlas-reef.png')),EXOTIC_ATLAS_PLACEHOLDER:JSON.stringify(asset('fish-atlas-exotic.png')),COSMOS_PLACEHOLDER:createCosmosLayer.toString(),GALAXY_IMAGE_PLACEHOLDER:JSON.stringify(asset('milky-way.png'))};
+const replacements={COMPANION_PLACEHOLDER:createCompanion.toString(),CSS_PLACEHOLDER:JSON.stringify(css),APPEARANCE_PLACEHOLDER:createGlassAppearance.toString(),PRESETS_PLACEHOLDER:JSON.stringify(glassPresets),PANEL_CSS_PLACEHOLDER:JSON.stringify(panelCss),AQUARIUM_PLACEHOLDER:createAquariumLayer.toString(),AQUARIUM_IMAGE_PLACEHOLDER:JSON.stringify(aquariumBackdrops.map(s=>({...s,url:asset(s.file)}))),FISH_ATLAS_PLACEHOLDER:JSON.stringify(asset('fish-atlas.png')),REEF_ATLAS_PLACEHOLDER:JSON.stringify(asset('fish-atlas-reef.png')),EXOTIC_ATLAS_PLACEHOLDER:JSON.stringify(asset('fish-atlas-exotic.png')),COSMOS_PLACEHOLDER:createCosmosLayer.toString(),GALAXY_IMAGE_PLACEHOLDER:JSON.stringify(asset('milky-way.png'))};
 source=panel;
 for(const [key,value] of Object.entries(replacements))source=source.replace(key,()=>value);
 const profile=resolve(report,'profile');
@@ -100,9 +101,16 @@ try{
       choose('clear');$('keep-foreground').checked=true;$('keep-foreground').onchange();
       check(!${compatibility}||nativeRequests.every(r=>r.mode!=='background'&&!r.blur),'fallback never requests native backdrop');
       check(JSON.parse(localStorage.getItem('ken-glass-preferences-v1')).mode==='clear','preferences persist');
-      choose('cosmos');return {compatibility:${compatibility},checks};
+      choose('cosmos');
+      window.__kenGlassPanel.open();
+      shadow.querySelector('[data-sky="galaxy"]').click();check(state().cosmosScene==='galaxy','classic galaxy remains available');
+      shadow.querySelector('[data-sky="orbit"]').click();check(state().cosmosScene==='orbit','orbital scene is selectable');
+      $('cosmos-pause').click();check(!window.__kenGlassPanel.getDiagnostics().cosmos.running,'sky clock pauses');
+      $('cosmos-pause').click();return {compatibility:${compatibility},checks};
     })()`);
-    await until('window.__kenGlassPanel.getDiagnostics().cosmos.imageReady');
+    await until('window.__kenGlassPanel.getDiagnostics().cosmos.imageReady&&window.__kenGlassPanel.getDiagnostics().cosmos.planetReady');
+    await until('document.getElementById("ken-glass-switcher").shadowRoot.querySelector(".ocean-preview").style.backgroundImage.includes("scene-strip.png")');
+    await delay(260);
     const screenshot=await call('Page.captureScreenshot',{format:'png'});
     await writeFile(join(report,compatibility?'compatibility.png':'native-routing.png'),Buffer.from(screenshot.data,'base64'));
     await evaluate('window.__kenGlassPanel.dispose(true)');

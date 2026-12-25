@@ -19,7 +19,18 @@ export function createUsageCounter(){
   return {tier,tokens:delta};
  },snapshot:()=>({totalTokens:Object.values(totals).reduce((a,b)=>a+b,0),byModel:{...totals},tokensPerPellet:TOKENS_PER_PELLET})};
 }
-// Only usage metadata crosses CDP. Prompts and responses stay in the local reader.
+// Emit categories only. Never forward command text, paths, output or session IDs.
+export function companionAction(row) {
+ const p=row?.payload;
+ if(row?.type==='compacted'||(row?.type==='event_msg'&&p?.type==='context_compacted'))return 'pack';
+ if(row?.type!=='event_msg')return;
+ if(p?.type==='task_started')return 'work';
+ if(p?.type==='exec_command_end'&&Number.isInteger(p.exit_code))return p.exit_code?'error':'ok';
+ if(p?.type!=='item_completed'||p.item?.type!=='CommandExecution')return;
+ const item=p.item;
+ if(item.exit_code===0)return item.parsed_cmd?.some(c=>c.type==='read')?'read':'ok';
+ if(Number.isInteger(item.exit_code)||item.status==='failed')return 'error';
+}
 export function createTokenFeed(root,{cursorPath}={}){
  const files=new Map(),counter=createUsageCounter(),started=Date.now();let initialized=false,lastDiscovery=0,recentDays=[];
  let saved={},loaded=false,lastSaved='';
@@ -69,7 +80,7 @@ export function createTokenFeed(root,{cursorPath}={}){
   }
   return found.sort((a,b)=>b.info.mtimeMs-a.info.mtimeMs).slice(0,128);
  }
- async function read(path,state,size,baseline,events,io){
+ async function read(path,state,size,baseline,events,io,actions){
   if(size===state.offset||io.bytesRead>=POLL_BYTES)return;
   io.filesRead++;
   const handle=await open(path,'r');
@@ -88,18 +99,21 @@ export function createTokenFeed(root,{cursorPath}={}){
     state.partial=end+1===raw.length?Buffer.alloc(0):Buffer.from(raw.subarray(end+1));
     for(const line of raw.subarray(0,end).toString('utf8').split('\n')){
      // Most log bytes are prompts/tool output. Do not parse those to count tokens.
-     if(!/"type"\s*:\s*"(?:turn_context|token_count)"/.test(line))continue;
+     if(!/"type"\s*:\s*"(?:turn_context|token_count|task_started|compacted|context_compacted|exec_command_end|CommandExecution)"/.test(line))continue;
      let row;try{row=JSON.parse(line);io.recordsParsed++;}catch{continue;}
      // Existing history is baselined; newly discovered old sessions are too.
      let emit=!baseline;
      if(emit&&!state.live){try{state.live=Date.parse(row.timestamp)>=started;}catch{}}
      emit=emit&&state.live;
+     if(emit && Date.parse(row.timestamp)>=started && Date.now()-Date.parse(row.timestamp)<15000){
+       const action=companionAction(row);if(action)actions.add(action);
+     }
      const event=counter.consume(state,row,emit);if(event)events.push(event);
     }
    }
   }finally{await handle.close();}
  }
- return {async poll(){const events=[],io={filesRead:0,bytesRead:0,recordsParsed:0};let errors=0;
+ return {async poll(){const events=[],actions=new Set(),io={filesRead:0,bytesRead:0,recordsParsed:0};let errors=0;
   await load();
   for(const {path,info} of await discover()){
    let state=files.get(path);
@@ -122,13 +136,13 @@ export function createTokenFeed(root,{cursorPath}={}){
      // Snapshot the startup end, even if this file waits for the next poll's budget.
      const end=Math.min(state.baselineEnd,info.size);
      if(end<state.offset){state.offset=0;state.discarding=false;}
-     await read(path,state,end,true,events,io);
+     await read(path,state,end,true,events,io,actions);
      if(state.offset===end){state.baselineEnd=null;state.suppressNextTotal=!state.hasTotal;}
-    }else await read(path,state,info.size,false,events,io);
+    }else await read(path,state,info.size,false,events,io,actions);
    }catch{errors++;}
   }
   initialized=true;
   try{await checkpoint();}catch{errors++;}
-  return {...counter.snapshot(),events,source:'local-session-token-count',errors,io};
+  return {...counter.snapshot(),events,actions:[...actions],source:'local-session-token-count',errors,io};
  }};
 }

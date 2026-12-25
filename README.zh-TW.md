@@ -2,9 +2,26 @@
 
 **一點玻璃、一點色彩，讓工作空間更像你。**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v2.1.0 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.0.1 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
 
 替 Windows Codex 換上喜歡的氣氛：清透玻璃、自己的照片、安靜的深海，或緩緩流動的銀河。背景可以有個性，文字依然清楚；設定會自動保存，平常照樣使用原本的 Codex 圖示開啟。
+
+## v7.0.1 · Astra、銀白沙丁魚漩渦與星環遠航
+
+[![Astra 互動預覽，使用模擬對話和額度](docs/images/astra-preview.png)](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Astra-Companion.mp4)
+
+[看 27 秒短片](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Astra-Companion.mp4) · [下載 Astra 試玩頁](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Astra-Playground.html) · [下載水族館](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/Silver-Shoal.html)
+
+點一下輸入框上方的 Astra，或把她抓起來再放手。她會在指令成功時跳起來，連續失敗還會掀筆電。模型旁的拉桿可以直接切換思考程度，支援拖曳、點選、滾輪和方向鍵。可用檔位跟著模型變化，空間不足時仍可使用原生選單。
+
+![藍色小魚、鯨鯊與遠景的銀白沙丁魚群](docs/images/silver-shoal.jpg)
+
+- **水族館**以藍色魚群為主，彩色魚偶爾穿插。另有 544 尾沙丁魚在遠處聚攏、盤旋，再散成銀色長帶。可單獨關閉，不占飼養數量。
+- **宇宙**加入星環遠航、衛星與用量連動的流星雨。手動預覽不計入用量。
+- **視窗切換**時先保留畫面，稍後再恢復水族館和角色動畫。視窗失焦時水族館降至最高 6 FPS，隱藏時停止。
+- **更新與資料**可在「佈景」面板分別開關 Astra、拉桿與自動更新。助手從本機工作階段取得用量和指令結果，送給角色的是動作類別與用量。啟用自動更新後（預設開啟），助手啟動時及每 6 小時會查詢 GitHub Releases，核對 SHA-256 後載入介面程式碼、樣式和角色圖。載入失敗會嘗試退回前版。背景引擎、帳號功能和 Windows 助手隨完整安裝包更新。
+
+兩個 HTML 試玩頁可離線使用，不會變更 Codex。從 v2.x 升級請先解除安裝舊版佈景，再執行新版 EXE。
 
 ![實際 Codex 視窗中的深海水族館、示範文件與佈景設定面板](docs/images/aquarium.png)
 
@@ -45,7 +62,7 @@
 | **配色** | 六組預設色盤，從奶油晨光、抹茶到深藍與紫霧；底色及兩側光暈都能微調。 |
 | **圖片** | 使用自己的 PNG、JPG、WebP 或 AVIF，每張最大 12 MB，圖片保存在本機。 |
 | **水族館** | 四種深海場景、十六種魚、14–90 個游動位置、氣泡與暫停開關。 |
-| **宇宙** | 銀河、閃爍星點、漂浮塵光，以及偶爾劃過的彗星。 |
+| **宇宙** | 星環遠航與銀河星海，可用 token 點亮流星雨。 |
 
 ### 白天的暖色，深夜的星空
 
@@ -65,12 +82,12 @@
 
 | 版本 | Windows 支援範圍 |
 | --- | --- |
-| **v2.1.0／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
+| **v7.0.1／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
 | **較舊的 v1.2.0 安裝檔** | Windows 11 x64，組建 22621 以上。這份舊安裝檔尚未包含 Windows 10 相容模式。 |
 
 Windows 11 22621 以上使用原生背景效果。較舊的支援版本會柔化視窗內的佈景，不會透出或模糊桌面。此安裝包不支援 ARM64。
 
-1. [下載 v2.1.0 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v2.1.0/ChatGPT-Glass-Themes-Setup-2.1.0-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
+1. [下載 v7.0.1 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
 2. 使用自己的普通 Windows 帳戶執行，按 **「安裝並啟用」**。預設位置是 `%USERPROFILE%\CodexGlass`。
 3. 若安裝時 Codex 已經在執行，先完成手上的工作，再**完整退出一次**，然後從原本的開始功能表或工作列圖示開啟。
 4. 點視窗上方的 **「佈景」**，選擇喜歡的模式。
