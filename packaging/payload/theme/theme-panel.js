@@ -91,14 +91,18 @@ function installUsageShortcuts(onLimits) {
       updatedAt: query.state.dataUpdatedAt
     };
   }
-  let lastData;
+  let lastQuota;
   function render() {
     if (disposed || !client || document.hidden || refreshFrame!==null || refreshTimer) return;
     const query = usageQuery();
     const data = query?.state.data;
     updatedAt = query?.state.dataUpdatedAt || 0;
-    if(data===lastData && data)return;
-    lastData=data;
+    // Some cache updates mutate a window in place. Compare the values we show.
+    const {primary_window:primary,secondary_window:weekly}=data?.rate_limit||{};
+    const quota=JSON.stringify([primary?.used_percent,primary?.reset_at,weekly?.used_percent,
+      weekly?.reset_at,data?.rate_limit_reset_credits?.available_count]);
+    if(quota===lastQuota)return;
+    lastQuota=quota;
     onLimits(data?.rate_limit);
     for (const [id,win] of [['primary',data?.rate_limit?.primary_window],['weekly',data?.rate_limit?.secondary_window]]) {
       const b = shadow.getElementById(id), value = Number.isFinite(win?.used_percent) ? Math.max(0,Math.min(100,100-win.used_percent)) : null;
