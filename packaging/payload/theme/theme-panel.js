@@ -1,3 +1,74 @@
+// Keep both shadow hosts in the document so React can replace a composer without
+// tearing down the isolated account controls. Only the spacer lives inside React.
+function mountComposerBar(usage, switcher, panel) {
+  const bar=document.createElement('div');
+  bar.id='ken-glass-composer-bar';
+  bar.style.cssText='position:fixed;z-index:2147482900;display:flex;align-items:center;justify-content:space-between;pointer-events:none;-webkit-app-region:no-drag;gap:6px;container:glass-bar / inline-size;';
+  const space=document.createElement('div');
+  space.id='ken-glass-bar-space';
+  space.setAttribute('aria-hidden','true');
+  space.style.cssText='pointer-events:none;flex:none;box-sizing:border-box;height:34px;anchor-name:--ken-glass-bar-space;';
+  const anchored=CSS.supports('top:anchor(--ken-glass-bar-space top)');
+  bar.append(usage,switcher);
+  document.body.append(bar);
+  let current,frame,disposed=false;
+  function placePanel(){
+    if(panel.hidden)return;
+    const r=switcher.getBoundingClientRect();
+    const width=Math.min(420,innerWidth-24);
+    const above=r.top-20,below=innerHeight-r.bottom-20;
+    const up=above>=Math.min(560,below);
+    const right=Math.max(12,Math.min(innerWidth-r.right,innerWidth-width-12));
+    panel.style.right=right+'px';
+    panel.style.top=up?'auto':r.bottom+8+'px';
+    panel.style.bottom=up?(innerHeight-r.top+8)+'px':'auto';
+    panel.style.maxHeight=Math.min(900,Math.max(120,up?above:below))+'px';
+    panel.style.setProperty('--enter-y',up?'5px':'-5px');
+  }
+  function position(){
+    frame=undefined;
+    if(disposed || document.hidden)return;
+    if(current?.isConnected && current.offsetWidth && space.isConnected){
+      if(!anchored){
+        const r=space.getBoundingClientRect();
+        Object.assign(bar.style,{left:r.left+'px',right:'auto',width:r.width+'px',top:r.top+6+'px',bottom:'auto'});
+      }
+    }else if(current){attach(null);return}
+    placePanel();
+  }
+  function schedule(){
+    if(!disposed && !frame && !document.hidden)frame=requestAnimationFrame(position);
+  }
+  const observer=new ResizeObserver(schedule);
+  function attach(composer){
+    const target=composer?.closest('[data-codex-composer-root]')||composer?.parentElement;
+    if(current===composer && space.parentElement===target && (target || bar.style.bottom))return;
+    current=composer;
+    observer.disconnect();
+    if(target){
+      const thread=!!target.closest('[data-thread-scroll-footer]');
+      space.style.marginBottom=thread?'calc(8px - var(--thread-composer-bottom-inset, 16px))':'0px';
+      target.append(space);
+      observer.observe(target);
+      observer.observe(space);
+      if(anchored)Object.assign(bar.style,{positionAnchor:'--ken-glass-bar-space',left:'anchor(left)',right:'anchor(right)',width:'auto',top:'calc(anchor(top) + 6px)',bottom:'auto'});
+    }else{
+      space.remove();
+      Object.assign(bar.style,{positionAnchor:'auto',left:'auto',right:'12px',width:'min(480px, calc(100vw - 24px))',top:'auto',bottom:'10px'});
+    }
+    schedule();
+  }
+  attach(null);
+  window.addEventListener('resize',schedule);
+  document.addEventListener('visibilitychange',schedule);
+  return {attach,placePanel,dispose(){
+    disposed=true;observer.disconnect();cancelAnimationFrame(frame);
+    window.removeEventListener('resize',schedule);
+    document.removeEventListener('visibilitychange',schedule);
+    space.remove();bar.remove();
+  }};
+}
+
 // Uses the application's own query cache and confirmation flow; never calls reset APIs.
 function installUsageShortcuts(onLimits) {
   window.__kenUsageShortcuts?.dispose();
@@ -5,10 +76,14 @@ function installUsageShortcuts(onLimits) {
   host.id = 'ken-usage-shortcuts';
   const shadow = host.attachShadow({mode:'open'});
   shadow.innerHTML = `<style>
-    :host{position:fixed;top:5px;left:350px;z-index:2147482900;-webkit-app-region:no-drag;color:var(--kg-primary,#eee);font:12px/1.3 "Segoe UI","Microsoft JhengHei",sans-serif}
-    nav{display:flex;gap:6px}button{font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:7px;height:28px;padding:0 11px;border:1px solid var(--kg-stroke,#ffffff25);border-radius:9px;background:color-mix(in srgb,var(--kg-menu,#17202b) 60%,transparent);backdrop-filter:blur(24px) saturate(135%);-webkit-app-region:no-drag}
+    :host{display:block;pointer-events:auto;-webkit-app-region:no-drag;color:var(--kg-primary,#eee);font:12px/1.3 "Segoe UI","Microsoft JhengHei",sans-serif}
+    nav{display:flex;gap:6px;white-space:nowrap;align-items:center}button{font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:7px;height:28px;padding:0 11px;border:1px solid var(--kg-stroke,#ffffff25);border-radius:9px;background:color-mix(in srgb,var(--kg-menu,#17202b) 60%,transparent);backdrop-filter:blur(24px) saturate(135%);-webkit-app-region:no-drag}
     button:hover{background:var(--kg-hover,#ffffff25)}button:focus-visible{outline:2px solid var(--kg-focus,#9df)}strong{font-weight:600;font-variant-numeric:tabular-nums}span{opacity:.8}.meter{width:34px;height:3px;background:#8885;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--kg-link,#98d4e4);width:0;transition:width .3s}
-    button:disabled{opacity:.55;cursor:wait}@media(max-width:1050px){:host{left:345px}.meter{display:none}button{padding:0 7px;gap:4px}}@media(max-width:780px){:host{left:340px}button{padding:0 5px}span{display:none}}@media(max-width:620px){:host{display:none}}
+    button:disabled{opacity:.55;cursor:wait}@container glass-bar (width < 510px){button{padding:0 8px;gap:5px}.meter{width:26px}}
+    @container glass-bar (width < 442px){.meter{display:none}button{padding:0 6px;gap:4px}nav{gap:4px}}
+    @container glass-bar (width < 360px){button{padding:0 5px;gap:3px;font-size:11px}#reset span{display:none}}
+    @container glass-bar (width < 313px){span{display:none}}
+    @container glass-bar (width < 242px){nav{gap:2px}button{padding:0 3px;font-size:10px}}
     :host-context(html[data-ken-glass]) {
       & button {border-radius:8px;border-color:var(--kg-frost-border);background:var(--kg-frost-film),var(--kg-frost-control);box-shadow:var(--kg-frost-control-shadow);backdrop-filter:none}
       & button:hover:not(:disabled) {background-color:var(--kg-frost-hover)}
@@ -155,6 +230,9 @@ function installUsageShortcuts(onLimits) {
 
 // Runs only in the Codex main renderer. Images stay in local IndexedDB.
 (function installGlass(css, appearanceFor, presets, panelCss, createAquarium, aquariumImage, fishAtlas, reefAtlas, createCosmos, galaxyImage, exoticAtlas, createCompanion) {
+  // OTA does not restart the account isolated world. Preserve its toolbar node
+  // (and closure) while replacing the theme button and the rest of the panel.
+  const priorToolbar=document.getElementById('ken-glass-switcher')?.shadowRoot?.getElementById('glass-toolbar');
   window.__kenGlassPanel?.dispose(false);
 
   for (const id of ['ken-desktop-test', 'ken-glass-foreground', 'ken-glass-background', 'ken-glass-switcher']) {
@@ -202,7 +280,8 @@ function installUsageShortcuts(onLimits) {
   let tokenUsage=null;
   const aquarium = createAquarium(background, oceanScene().url, fishAtlas, reefAtlas, exoticAtlas);
   const cosmos = createCosmos(background, galaxyImage,()=>requestAsset('orbit.png'));
-  const companion = createCompanion(prefs,aquarium,requestAsset);
+  let composerBar;
+  const companion = createCompanion(prefs,aquarium,requestAsset,el=>composerBar?.attach(el));
   installUsageShortcuts(companion.limits);
   const fishFiles = ['fish-atlas.png', 'fish-atlas-reef.png', 'fish-atlas-exotic.png'];
   const galaxyFile = 'milky-way.png', planetFile = 'orbit-material.png';
@@ -236,7 +315,7 @@ function installUsageShortcuts(onLimits) {
   }
   const animatedMode = () => prefs.mode === 'aquarium' || prefs.mode === 'cosmos';
   const host = document.createElement('div'); host.id = 'ken-glass-switcher';
-  host.style.cssText = 'position:fixed;top:8px;right:160px;z-index:2147483000;-webkit-app-region:no-drag;';
+  host.style.cssText = 'flex:none;pointer-events:auto;-webkit-app-region:no-drag;';
   const shadow = host.attachShadow({mode:'open'});
   shadow.innerHTML = `<style>${panelCss}</style>
 
@@ -338,6 +417,12 @@ function installUsageShortcuts(onLimits) {
   </section>`;
   document.body.append(host);
   const $ = id => shadow.getElementById(id);
+  if(priorToolbar?.querySelector('[data-glass-accounts]')){
+    priorToolbar.querySelector('#toggle')?.remove();
+    priorToolbar.append($('toggle'));
+    $('glass-toolbar').replaceWith(priorToolbar);
+  }
+  composerBar=mountComposerBar(document.getElementById('ken-usage-shortcuts'),host,$('panel'));
   for(const scene of oceanScenes){
     const button=document.createElement('button');button.className='ocean-scene';button.dataset.oceanScene=scene.id;
     button.setAttribute('aria-label',scene.name);
@@ -479,7 +564,7 @@ function installUsageShortcuts(onLimits) {
   function open(value, returnFocus = false) {
     if(value && animatedMode())requestAsset('scene-strip.png');
     $('panel').hidden = !value; $('toggle').setAttribute('aria-expanded', String(value));
-    if (value) updateMeteorControls();
+    if (value) { composerBar.placePanel(); updateMeteorControls(); }
     if (value) (shadow.querySelector('.choice[aria-pressed="true"]') || $('close')).focus({preventScroll:true});
     else if (returnFocus) $('toggle').focus({preventScroll:true});
   }
@@ -628,7 +713,7 @@ function installUsageShortcuts(onLimits) {
       window.removeEventListener('message',backdropChanged);
       window.removeEventListener('focus',activated); document.removeEventListener('visibilitychange',visible);
       document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape,true);
-      host.remove(); background.remove(); root.removeAttribute('data-ken-glass');
+      composerBar.dispose(); host.remove(); background.remove(); root.removeAttribute('data-ken-glass');
       if (restore) { style.remove(); restoreTheme(); delete window.__kenGlassOriginalTheme; }
       delete window.__kenGlassPanel; delete window.__kenGlassNativeResult;
       delete window.__kenGlassNativeRepaired;

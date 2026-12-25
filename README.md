@@ -2,9 +2,15 @@
 
 **Soft glass. Your colors. A whole ocean of ideas.**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [Download v7.0.1 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe) · [Build from source](packaging/README.md)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [Download v7.0.2 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.2/ChatGPT-Glass-Themes-Setup-7.0.2-win-x64.exe) · [Build from source](packaging/README.md)
 
 Make the Windows Codex app feel like your workspace. Choose clear glass, a favorite image, a quiet aquarium, or the Milky Way. Keep text readable, save your preferences, and launch Codex from its usual icon.
+
+## v7.0.2 · Controls below the composer
+
+The 5-hour and weekly quotas and reset credits now sit on the left, with accounts and themes on the right. The bar follows the input width, leaving room for the conversation title and Codex update button. The theme panel opens upward when there is space.
+
+On v7.0.1, choose **佈景 → 檢查更新** to update now or wait for the automatic six-hour check. The panel will show Glass 7.0.2.
 
 ## v7.0.1 · Astra Companion, silver shoals and planetary rings
 
@@ -82,15 +88,15 @@ You need the official **Windows x64 Codex package, `OpenAI.Codex`**, installed f
 
 | Version | Windows support |
 | --- | --- |
-| **v7.0.1 / latest source** | Windows 10 22H2 / Windows 11, build 19045+. Builds below 22621 use an opaque renderer with simulated glass. |
+| **v7.0.2 / latest source** | Windows 10 22H2 / Windows 11, build 19045+. Builds below 22621 use an opaque renderer with simulated glass. |
 | **Older v1.2.0 installer** | Windows 11 x64, build 22621+. This older installer does not contain the Windows 10 fallback. |
 
 Windows 11 build 22621+ uses native background effects. On older supported builds, the compatibility mode softens the theme inside the window; it does not blur the desktop. ARM64 is not supported by this installer.
 
-1. [Download the v7.0.1 installer](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe), or [build from source](packaging/README.md).
+1. [Download the v7.0.2 installer](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.2/ChatGPT-Glass-Themes-Setup-7.0.2-win-x64.exe), or [build from source](packaging/README.md).
 2. Run the installer under your normal Windows account. Click **「安裝並啟用」** — Install and enable. The default folder is `%USERPROFILE%\CodexGlass`.
 3. If Codex was already running during installation, finish your work and **fully quit it once**, then reopen it from its usual Start menu or taskbar icon.
-4. Click **「佈景」** — Theme — near the top of the window. Choose a mode and make it yours.
+4. Click **「佈景」** — Theme — below the composer. Choose a mode and make it yours.
 
 The installer includes Node.js; end users do not need developer tools. It runs without administrator elevation and is currently unsigned, so Windows may show an unknown-publisher warning. Keep the installation folder in place while using the theme.
 

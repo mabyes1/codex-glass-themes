@@ -116,6 +116,49 @@ try{
     await evaluate('window.__kenGlassPanel.dispose(true)');
     assert.equal(await evaluate('!!document.getElementById("ken-glass-switcher")'),false);
     assert.equal(await evaluate('!!document.getElementById("ken-usage-shortcuts")'),false);
+    // Restore the renderer over an existing toolbar, as the 7.0.1 OTA host does.
+    await evaluate(`(()=>{
+      const footer=document.createElement('div');
+      footer.style.cssText='position:fixed;left:24px;bottom:0;width:736px;padding-bottom:16px;--thread-composer-bottom-inset:16px';
+      footer.setAttribute('data-thread-scroll-footer','true');
+      footer.innerHTML='<div data-codex-composer-root><div class="ComposerLayoutRoot-test" style="height:96px"><div class="ProseMirror"></div></div></div>';
+      document.body.append(footer);
+      window.fixtureFooter=footer;
+      localStorage.setItem('ken-glass-preferences-v1',JSON.stringify({mode:'clear',astra:false,effortSlider:false}));
+      window.__kenAccountsRequest=raw=>{window.fixtureAccountAction=JSON.parse(raw).action};
+    })()`);
+    await evaluate(source);
+    const account=await readFile(join(dir,'account-panel.js'),'utf8');
+    assert.equal(await evaluate(account),true);
+    await evaluate(source);
+    for(const width of [736,468,380,320,280]){
+      await evaluate("fixtureFooter.style.width='"+width+"px'");
+      await delay(60);
+      const dock=await evaluate(`(()=>{
+        const box=id=>document.getElementById(id).getBoundingClientRect();
+        const left=box('ken-usage-shortcuts'),right=box('ken-glass-switcher');
+        const input=document.querySelector('.ComposerLayoutRoot-test').getBoundingClientRect();
+        const account=document.getElementById('ken-glass-switcher').shadowRoot.querySelector('[data-glass-accounts]');
+        return {left:left.left-input.left,right:right.right-input.right,gap:right.left-left.right,
+          below:left.top-input.bottom,margin:innerHeight-left.bottom,attached:window.__kenAccountPanel.attached()&&!!account};
+      })()`);
+      assert.ok(dock.attached && dock.left===0 && dock.right===0 && dock.gap>=4 && dock.margin===8 && dock.below===6,JSON.stringify({width,dock}));
+      result.checks.push('toolbar fits '+width);
+    }
+    const target=await evaluate(`(()=>{
+      window.__kenGlassPanel.open();
+      const shadow=document.getElementById('ken-glass-switcher').shadowRoot;
+      const r=shadow.querySelector('[data-glass-accounts]').getBoundingClientRect();
+      const panel=shadow.getElementById('panel').getBoundingClientRect();
+      return {x:r.x+r.width/2,y:r.y+r.height/2,above:panel.bottom<=r.top && panel.left>=11 && panel.top>=5};
+    })()`);
+    assert.ok(target.above);
+    for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:target.x,y:target.y,button:'left',clickCount:1});
+    await until("window.fixtureAccountAction==='list'");
+    assert.equal(await evaluate("document.getElementById('ken-glass-switcher').shadowRoot.getElementById('panel').hidden"),true);
+    result.checks.push('account button works after OTA and dismisses theme panel');
+    await evaluate('window.__kenAccountPanel.dispose();window.__kenGlassPanel.dispose(true)');
+    assert.equal(await evaluate("!!document.getElementById('ken-glass-bar-space')"),false);
     results.push(result);
   }
   assert.deepEqual(exceptions,[],'Unexpected browser exceptions');

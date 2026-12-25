@@ -2,9 +2,15 @@
 
 **一點玻璃、一點色彩，讓工作空間更像你。**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.0.1 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.0.2 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.2/ChatGPT-Glass-Themes-Setup-7.0.2-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
 
 替 Windows Codex 換上喜歡的氣氛：清透玻璃、自己的照片、安靜的深海，或緩緩流動的銀河。背景可以有個性，文字依然清楚；設定會自動保存，平常照樣使用原本的 Codex 圖示開啟。
+
+## v7.0.2 · 狀態列移到輸入框下方
+
+左邊是 5 小時、每週額度和重置券，右邊是帳號與佈景。狀態列跟著輸入框縮放，讓出標題列給對話名稱和 Codex 的更新按鈕。佈景面板優先往上展開。
+
+已安裝 v7.0.1 可在「佈景 → 檢查更新」立即取得新版。自動更新預設每 6 小時檢查一次。更新後選單裡會顯示 Glass 7.0.2。
 
 ## v7.0.1 · Astra、銀白沙丁魚漩渦與星環遠航
 
@@ -30,7 +36,7 @@
 
 ## v2.1.0 帳號切換與額度小卡
 
-在 Codex 上方「佈景」旁開啟「帳號」。先儲存目前登入，再透過 ChatGPT 官方登入加入其他帳號。選擇已儲存的帳號後，Codex 會從原本的 Windows 入口重開。每張小卡都能分別更新 5 小時與每週剩餘額度、可用重置券和更新時間。登入資料由 Windows 為目前使用者加密。切換支援 Windows 上使用檔案型登入的 ChatGPT 帳號。
+在輸入框下方「佈景」旁開啟「帳號」。先儲存目前登入，再透過 ChatGPT 官方登入加入其他帳號。選擇已儲存的帳號後，Codex 會從原本的 Windows 入口重開。每張小卡都能分別更新 5 小時與每週剩餘額度、可用重置券和更新時間。登入資料由 Windows 為目前使用者加密。切換支援 Windows 上使用檔案型登入的 ChatGPT 帳號。
 
 登入助手會在背景啟動，避免跳出命令視窗。
 
@@ -82,15 +88,15 @@
 
 | 版本 | Windows 支援範圍 |
 | --- | --- |
-| **v7.0.1／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
+| **v7.0.2／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
 | **較舊的 v1.2.0 安裝檔** | Windows 11 x64，組建 22621 以上。這份舊安裝檔尚未包含 Windows 10 相容模式。 |
 
 Windows 11 22621 以上使用原生背景效果。較舊的支援版本會柔化視窗內的佈景，不會透出或模糊桌面。此安裝包不支援 ARM64。
 
-1. [下載 v7.0.1 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.1/ChatGPT-Glass-Themes-Setup-7.0.1-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
+1. [下載 v7.0.2 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.2/ChatGPT-Glass-Themes-Setup-7.0.2-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
 2. 使用自己的普通 Windows 帳戶執行，按 **「安裝並啟用」**。預設位置是 `%USERPROFILE%\CodexGlass`。
 3. 若安裝時 Codex 已經在執行，先完成手上的工作，再**完整退出一次**，然後從原本的開始功能表或工作列圖示開啟。
-4. 點視窗上方的 **「佈景」**，選擇喜歡的模式。
+4. 點輸入框下方的 **「佈景」**，選擇喜歡的模式。
 
 安裝包已內附 Node.js，一般使用者不必安裝開發工具，也不需要管理員權限。安裝程式目前尚未簽署，Windows 可能顯示未知的發行者。使用期間請保留安裝目錄。
 

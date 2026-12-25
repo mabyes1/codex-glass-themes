@@ -1,5 +1,5 @@
 // Serialized into the renderer by theme-host. Keep this closure self-contained.
-export function createCompanion(prefs, aquarium, requestAsset) {
+export function createCompanion(prefs, aquarium, requestAsset, dock) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const make = (id, html) => {
     const el = document.createElement('div');
@@ -257,10 +257,10 @@ export function createCompanion(prefs, aquarium, requestAsset) {
     if(disposed || settling || resumeFrame!==null)return;
     if(document.hidden){clearTimeout(timer);timer=undefined;last=0;drag=null;return}
     const active=prefs.mode!=='original' && (prefs.astra||prefs.effortSlider);
-    if(!active)root=null;
-    else if(!root?.isConnected || !root.offsetWidth || !root.querySelector('.ProseMirror'))
-      root=[...document.querySelectorAll('[class*="ComposerLayoutRoot-"]')].find(el=>el.offsetWidth && el.querySelector('.ProseMirror'));
-    if(!root){pet.remove();dial.remove();drag=null;return}
+    if(!root?.isConnected || !root.offsetWidth || !root.querySelector('.ProseMirror'))
+      root=[...document.querySelectorAll('[data-composer-layout],[class*="ComposerLayoutRoot-"]')].find(el=>el.offsetWidth && el.querySelector('.ProseMirror'));
+    dock?.(root||null);
+    if(!active || !root){pet.remove();dial.remove();drag=null;return}
     syncDial();
     if(!enabled()){pet.remove();drag=null;return}
     if(!loaded){requestAsset('astra.png');return}
