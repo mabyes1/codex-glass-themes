@@ -73,7 +73,7 @@ try{try{$held=$guard.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=
             $manifest.files=@($manifest.files|ForEach-Object {[ordered]@{path=$_.path;bytes=$_.bytes}})
             [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
         }
-        $owner|Add-Member -NotePropertyName helperRepairVersion -NotePropertyValue '7.0.2' -Force
+        $owner|Add-Member -NotePropertyName helperRepairVersion -NotePropertyValue '7.0.3' -Force
         [IO.File]::WriteAllText($markerPath,($owner|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
     }catch{
         # Restore code before restoring automatic startup after a failed copy.
@@ -82,5 +82,5 @@ try{try{$held=$guard.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=
     }finally{if($enabled){Enable-ScheduledTask -TaskName $taskName|Out-Null}}
     if(!$NoRestart -and $enabled){Start-ScheduledTask -TaskName $taskName}
     elseif(!$NoRestart -and !$task){Start-Process -FilePath (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList @('-NoProfile','-NonInteractive','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',('"'+$startScript+'"')) -WindowStyle Hidden|Out-Null}
-    [ordered]@{ok=$true;root=$InstallRoot;helpersBefore=$before.Count;backup=$backup;repairVersion='7.0.2';restartRequested=(!$NoRestart -and (!$task -or $enabled))}|ConvertTo-Json
+    [ordered]@{ok=$true;root=$InstallRoot;helpersBefore=$before.Count;backup=$backup;repairVersion='7.0.3';restartRequested=(!$NoRestart -and (!$task -or $enabled))}|ConvertTo-Json
 }finally{if($held){$guard.ReleaseMutex()};$guard.Dispose()}

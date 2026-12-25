@@ -10,7 +10,7 @@ test('verified renderer survives restart, invalid digest and failed mount',async
  const root=await mkdtemp(join(tmpdir(),'glass-stage-'));
  t.after(()=>rm(root,{recursive:true,force:true}));
  const make=v=>bundle(v,{panel:'COMPANION_PLACEHOLDER',panelCss:'a',css:'a',companion:'a',astra:'iVBORw0KGgo='});
- let release=make('7.0.3');
+ let release=make('7.0.4');
  const fetch=async url=>{
   assert.ok(url.startsWith('https://github.com/mabyes1/codex-glass-themes/releases/'));
   return url.endsWith('manifest.json')?Buffer.from(JSON.stringify(release.manifest)):release.bytes;
@@ -18,15 +18,15 @@ test('verified renderer survives restart, invalid digest and failed mount',async
  let updates=createUpdates(root,fetch);
  await updates.init();
  const applied=[];
- const apply=async next=>{applied.push(next.version);if(next.version==='7.0.5')throw Error('broken')};
+ const apply=async next=>{applied.push(next.version);if(next.version==='7.0.6')throw Error('broken')};
  await updates.check(apply);
- updates=createUpdates(root,fetch);await updates.init();assert.equal(updates.active.version,'7.0.3');
- release=make('7.0.4');release.bytes[0]=0;
+ updates=createUpdates(root,fetch);await updates.init();assert.equal(updates.active.version,'7.0.4');
+ release=make('7.0.5');release.bytes[0]=0;
  await assert.rejects(updates.check(apply),/SHA-256/);
- release=make('7.0.4');await updates.check(apply);
- release=make('7.0.5');await assert.rejects(updates.check(apply),/broken/);
- assert.deepEqual(applied,['7.0.3','7.0.4','7.0.5','7.0.4']);
- await updates.init();assert.equal(updates.active.version,'7.0.4');
+ release=make('7.0.5');await updates.check(apply);
+ release=make('7.0.6');await assert.rejects(updates.check(apply),/broken/);
+ assert.deepEqual(applied,['7.0.4','7.0.5','7.0.6','7.0.5']);
+ await updates.init();assert.equal(updates.active.version,'7.0.5');
 });
 test('only new local command categories reach the renderer',async t=>{
  const root=await mkdtemp(join(tmpdir(),'glass-events-'));

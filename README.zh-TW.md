@@ -2,15 +2,19 @@
 
 **一點玻璃、一點色彩，讓工作空間更像你。**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.0.2 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.2/ChatGPT-Glass-Themes-Setup-7.0.2-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.0.3 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.3/ChatGPT-Glass-Themes-Setup-7.0.3-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
 
 替 Windows Codex 換上喜歡的氣氛：清透玻璃、自己的照片、安靜的深海，或緩緩流動的銀河。背景可以有個性，文字依然清楚；設定會自動保存，平常照樣使用原本的 Codex 圖示開啟。
+
+## v7.0.3 · 修正 Windows 安裝失敗
+
+v7.0.1 和 v7.0.2 安裝包中的 PowerShell 啟動腳本少了一個右大括號，導致背景助手無法啟動。若安裝失敗，請下載上方的 v7.0.3 完整安裝檔重新安裝。佈景 OTA 只更新介面，無法修復 Windows 啟動腳本。
 
 ## v7.0.2 · 狀態列移到輸入框下方
 
 左邊是 5 小時、每週額度和重置券，右邊是帳號與佈景。狀態列跟著輸入框縮放，讓出標題列給對話名稱和 Codex 的更新按鈕。佈景面板優先往上展開。
 
-已安裝 v7.0.1 可在「佈景 → 檢查更新」立即取得新版。自動更新預設每 6 小時檢查一次。更新後選單裡會顯示 Glass 7.0.2。
+可在「佈景 → 檢查更新」取得介面更新。自動更新預設每 6 小時檢查一次。
 
 ## v7.0.1 · Astra、銀白沙丁魚漩渦與星環遠航
 
@@ -88,12 +92,12 @@
 
 | 版本 | Windows 支援範圍 |
 | --- | --- |
-| **v7.0.2／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
+| **v7.0.3／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
 | **較舊的 v1.2.0 安裝檔** | Windows 11 x64，組建 22621 以上。這份舊安裝檔尚未包含 Windows 10 相容模式。 |
 
 Windows 11 22621 以上使用原生背景效果。較舊的支援版本會柔化視窗內的佈景，不會透出或模糊桌面。此安裝包不支援 ARM64。
 
-1. [下載 v7.0.2 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.2/ChatGPT-Glass-Themes-Setup-7.0.2-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
+1. [下載 v7.0.3 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.3/ChatGPT-Glass-Themes-Setup-7.0.3-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
 2. 使用自己的普通 Windows 帳戶執行，按 **「安裝並啟用」**。預設位置是 `%USERPROFILE%\CodexGlass`。
 3. 若安裝時 Codex 已經在執行，先完成手上的工作，再**完整退出一次**，然後從原本的開始功能表或工作列圖示開啟。
 4. 點輸入框下方的 **「佈景」**，選擇喜歡的模式。

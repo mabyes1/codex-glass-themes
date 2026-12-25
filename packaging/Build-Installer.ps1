@@ -1,4 +1,4 @@
-﻿param([string]$Version='7.0.2')
+﻿param([string]$Version='7.0.3')
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid release version'}
 $repository=Split-Path -Parent $PSScriptRoot
@@ -16,6 +16,15 @@ foreach($file in @(Get-ChildItem -LiteralPath $payload -File -Recurse)){
     if($file.Extension -eq '.ps1'){
         # Windows PowerShell 5.1 requires a BOM for UTF-8 Chinese text.
         [IO.File]::WriteAllText($destination,[IO.File]::ReadAllText($file.FullName),[Text.UTF8Encoding]::new($true))
+        # Parse the staged bytes after BOM conversion. These scripts load only
+        # when the watcher starts, after normal extraction has already succeeded.
+        $tokens=$null
+        $parseErrors=$null
+        $null=[System.Management.Automation.Language.Parser]::ParseFile($destination,[ref]$tokens,[ref]$parseErrors)
+        if($parseErrors.Count){
+            $issue=$parseErrors[0]
+            throw ("{0} line {1} - {2}" -f $relative,$issue.Extent.StartLineNumber,$issue.Message)
+        }
     }else{Copy-Item -LiteralPath $file.FullName -Destination $destination}
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'runtime'),(Join-Path $stage 'bin')|Out-Null
