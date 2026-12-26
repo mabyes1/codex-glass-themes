@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFile,writeFile,rename,copyFile,unlink} from 'node:fs/promises';
 import {join} from 'node:path';
 
-export const baseVersion='7.0.3';
+export const baseVersion='7.1.0';
 const product='codex-glass-renderer-v1';
 const repo='https://github.com/mabyes1/codex-glass-themes/releases/';
 const valid=v=>typeof v==='string' && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(v);

@@ -390,8 +390,8 @@ function installUsageShortcuts(onLimits) {
       <div class="control" id="companion-control">
         <div class="section-heading"><strong>Astra</strong><span id="astra-version">Glass 7.0</span></div>
         <label class="range-label" for="astra">輸入框上的 Astra<input id="astra" type="checkbox"></label>
-        <p class="note">點一下摸頭，拖起來再放手。她會跟著本機指令結果和用量做動作。</p>
-        <div class="footer-actions"><button id="astra-trip" class="action">摔一跤</button><button id="astra-scene" class="action">追流星</button></div>
+        <p class="note">點她摸頭，拖曳拋高，右鍵打開遊戲。移到她身上也會出現手把。</p>
+        <div class="footer-actions"><button id="astra-play" class="action">找她玩</button><button id="astra-trip" class="action">摔一跤</button><button id="astra-scene" class="action">追流星</button></div>
         <label class="range-label" for="effortSlider">思考程度拉桿<input id="effortSlider" type="checkbox"></label>
         <label class="range-label" for="autoUpdate">自動更新佈景<input id="autoUpdate" type="checkbox"></label>
         <p class="note" id="ota-status" role="status">每 6 小時檢查 GitHub Releases。</p>
@@ -532,7 +532,7 @@ function installUsageShortcuts(onLimits) {
     for(const id of ['astra','effortSlider','autoUpdate']) $(id).checked=prefs[id];
     $('astra-scene').hidden=!animatedMode();
     $('astra-scene').textContent=mode==='aquarium'?'餵魚':'追流星';
-    $('astra-trip').disabled=$('astra-scene').disabled=!prefs.astra;
+    $('astra-play').disabled=$('astra-trip').disabled=$('astra-scene').disabled=!prefs.astra;
     companion.refresh();
     $('desktop-control').hidden = mode === 'original';
     $('palette-control').hidden = mode !== 'color'; $('image-control').hidden = mode !== 'image';
@@ -582,6 +582,7 @@ function installUsageShortcuts(onLimits) {
     if(id==='autoUpdate')window.__kenGlassUpdate?.(prefs[id]?'on':'off');
   };
   $('ota-check').onclick=()=>window.__kenGlassUpdate?.('check');
+  $('astra-play').onclick=()=>{open(false);companion.openPlay()};
   $('astra-trip').onclick=()=>{open(false);companion.preview()};
   $('astra-scene').onclick=()=>{open(false);if(prefs.mode==='cosmos')cosmos.preview('astra');companion.scene()};
   $('original').onclick = () => { prefs.mode = 'original'; apply(); };

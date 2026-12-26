@@ -1,4 +1,4 @@
-﻿param([string]$Version='7.0.3')
+﻿param([string]$Version='7.1.0')
 $ErrorActionPreference='Stop'
 if($Version -notmatch '^\d+\.\d+\.\d+$'){throw 'Invalid release version'}
 $repository=Split-Path -Parent $PSScriptRoot

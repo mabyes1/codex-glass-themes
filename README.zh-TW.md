@@ -2,13 +2,24 @@
 
 **一點玻璃、一點色彩，讓工作空間更像你。**
 
-[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.0.3 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.3/ChatGPT-Glass-Themes-Setup-7.0.3-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
+[English](README.md) · [繁體中文](README.zh-TW.md) · [下載 v7.1.0 EXE](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.1.0/ChatGPT-Glass-Themes-Setup-7.1.0-win-x64.exe) · [從原始碼建置](packaging/README.md#繁體中文)
 
 替 Windows Codex 換上喜歡的氣氛：清透玻璃、自己的照片、安靜的深海，或緩緩流動的銀河。背景可以有個性，文字依然清楚；設定會自動保存，平常照樣使用原本的 Codex 圖示開啟。
 
+## v7.1.0 · 跟龍娘玩
+
+右鍵點輸入框上的 Astra，或把滑鼠移到她身上按手把。等 Codex 回覆的空檔，來試試這兩款小遊戲。
+
+- **星軌彈射**　向後拖曳瞄準，放手發射龍娘。每次飛行還能點一下衝刺，挑戰 8 道關卡。
+- **逗龍棒**　拖著星星躲開龍娘的爪子。下次回來，可以直接從選單看到自己撐了幾秒。
+
+還能摸頭、拋高、餵珍奶和蛋糕，或讓她噴火。龍娘用顏文字回應，關卡進度、最佳紀錄和 7 個戰利品都存在本機。
+
+[下載離線試玩頁](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.1.0/Astra-Playground.html)，用瀏覽器開啟即可。試玩頁與桌面版的進度分開儲存。
+
 ## v7.0.3 · 修正 Windows 安裝失敗
 
-v7.0.1 和 v7.0.2 安裝包中的 PowerShell 啟動腳本少了一個右大括號，導致背景助手無法啟動。若安裝失敗，請下載上方的 v7.0.3 完整安裝檔重新安裝。佈景 OTA 只更新介面，無法修復 Windows 啟動腳本。
+v7.0.1 和 v7.0.2 安裝包中的 PowerShell 啟動腳本少了一個右大括號，導致背景助手無法啟動。若安裝失敗，請下載上方的最新 完整安裝檔重新安裝。佈景 OTA 只更新介面，無法修復 Windows 啟動腳本。
 
 ## v7.0.2 · 狀態列移到輸入框下方
 
@@ -92,12 +103,12 @@ v7.0.1 和 v7.0.2 安裝包中的 PowerShell 啟動腳本少了一個右大括�
 
 | 版本 | Windows 支援範圍 |
 | --- | --- |
-| **v7.0.3／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
+| **v7.1.0／最新原始碼** | Windows 10 22H2 / Windows 11，組建 19045 以上。低於 22621 使用不透明視窗內的模擬玻璃。 |
 | **較舊的 v1.2.0 安裝檔** | Windows 11 x64，組建 22621 以上。這份舊安裝檔尚未包含 Windows 10 相容模式。 |
 
 Windows 11 22621 以上使用原生背景效果。較舊的支援版本會柔化視窗內的佈景，不會透出或模糊桌面。此安裝包不支援 ARM64。
 
-1. [下載 v7.0.3 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.0.3/ChatGPT-Glass-Themes-Setup-7.0.3-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
+1. [下載 v7.1.0 安裝檔](https://github.com/mabyes1/codex-glass-themes/releases/download/v7.1.0/ChatGPT-Glass-Themes-Setup-7.1.0-win-x64.exe)，或[從原始碼建置](packaging/README.md#繁體中文)。
 2. 使用自己的普通 Windows 帳戶執行，按 **「安裝並啟用」**。預設位置是 `%USERPROFILE%\CodexGlass`。
 3. 若安裝時 Codex 已經在執行，先完成手上的工作，再**完整退出一次**，然後從原本的開始功能表或工作列圖示開啟。
 4. 點輸入框下方的 **「佈景」**，選擇喜歡的模式。
