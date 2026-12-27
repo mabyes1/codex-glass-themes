@@ -166,20 +166,28 @@ function installUsageShortcuts(onLimits) {
       updatedAt: query.state.dataUpdatedAt
     };
   }
+  function quotaWindows(rate) {
+    const first = rate?.primary_window, second = rate?.secondary_window;
+    function pick(seconds, fallback) {
+      return [first, second].find(win => Number(win?.limit_window_seconds) === seconds)
+        ?? (fallback?.limit_window_seconds == null ? fallback : null);
+    }
+    return {primary: pick(18000, first), weekly: pick(604800, second)};
+  }
   let lastQuota;
   function render() {
-    if (disposed || !client || document.hidden || refreshFrame!==null || refreshTimer) return;
+    if (disposed || !client || (document.hidden && lastQuota !== undefined) || refreshFrame!==null || refreshTimer) return;
     const query = usageQuery();
     const data = query?.state.data;
     updatedAt = query?.state.dataUpdatedAt || 0;
     // Some cache updates mutate a window in place. Compare the values we show.
-    const {primary_window:primary,secondary_window:weekly}=data?.rate_limit||{};
-    const quota=JSON.stringify([primary?.used_percent,primary?.reset_at,weekly?.used_percent,
-      weekly?.reset_at,data?.rate_limit_reset_credits?.available_count]);
-    if(quota===lastQuota)return;
-    lastQuota=quota;
+    const {primary, weekly} = quotaWindows(data?.rate_limit);
+    const quota = JSON.stringify([primary?.used_percent, primary?.reset_at, weekly?.used_percent,
+      weekly?.reset_at, data?.rate_limit_reset_credits?.available_count]);
+    if (quota === lastQuota) return;
+    lastQuota = quota;
     onLimits(data?.rate_limit);
-    for (const [id,win] of [['primary',data?.rate_limit?.primary_window],['weekly',data?.rate_limit?.secondary_window]]) {
+    for (const [id,win] of [['primary',primary],['weekly',weekly]]) {
       const b = shadow.getElementById(id), value = Number.isFinite(win?.used_percent) ? Math.max(0,Math.min(100,100-win.used_percent)) : null;
       b.querySelector('strong').textContent = value == null ? '—' : `${Math.round(value)}%`;
       b.querySelector('i').style.width = `${value ?? 0}%`;
